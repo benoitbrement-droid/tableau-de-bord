@@ -145,6 +145,7 @@ function chk(k,type,label){
   c.addEventListener('change',()=>toggle(k,c.checked,type,label)); return c;
 }
 
+function gmailUrl(u){const m=/#all\/([0-9a-f]{16})$/.exec(u||'');return m?`https://mail.google.com/mail/u/0/#all/thread-f:${BigInt('0x'+m[1])}`:u;}
 function card(m){
   const cls=m.days>=10?'late':m.days>=5?'mid':'';
   const label=`${m.who} · ${m.subject}`;
@@ -152,7 +153,7 @@ function card(m){
   const body=el('div',{className:'body'});
   body.append(el('div',{className:'top'},el('span',{textContent:`${m.who} · ${m.org}`}),el('span',{className:'age',textContent:ageTxt(m.days)})));
   body.append(el('div',{className:'sub',textContent:m.subject}));
-  const l=el('div',{className:'links'},link(m.url,'Ouvrir le mail'));
+  const l=el('div',{className:'links'},link(gmailUrl(m.url),'Ouvrir le mail'));
   if(m.dealUrl)l.append(link(m.dealUrl,`Affaire A${m.deal}`));
   body.append(l); li.append(chk(m.key,'mail',label),body); return li;
 }
