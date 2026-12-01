@@ -47,14 +47,15 @@ for x in raw:
         lastMail=last.strftime('%Y-%m-%d') if last else None,days=days(last) if last else None,
         lastDir=('out' if (out and (not inc or out>=inc)) else 'in') if last else None,status=st,url=P+str(x["id"])))
 
-# Conserver la section licences (maintenue à la main par Claude) depuis le fichier chiffré précédent
-lic=None
+# Conserver les sections licences et taches (tâches manuelles) (maintenue à la main par Claude) depuis le fichier chiffré précédent
+lic=None; taches=None
 try:
     old=json.load(open('data.enc.json')); k=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=base64.b64decode(old['salt']),iterations=old['iter']).derive(pw.encode())
-    lic=json.loads(AESGCM(k).decrypt(base64.b64decode(old['iv']),base64.b64decode(old['ct']),None)).get('licences')
+    old_data=json.loads(AESGCM(k).decrypt(base64.b64decode(old['iv']),base64.b64decode(old["ct"]),None))
+    lic, taches = old_data.get('licences'), old_data.get('taches')
 except Exception as e: print('licences non reprises :',e)
 sync=dict(url=os.environ.get('SYNC_URL',''),token=os.environ.get('SYNC_TOKEN',''))
-data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals,sync=sync,licences=lic),ensure_ascii=False).encode()
+data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals,sync=sync,licences=lic,taches=taches),ensure_ascii=False).encode()
 salt,iv,it=os.urandom(16),os.urandom(12),250000
 key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
 e=lambda b:base64.b64encode(b).decode()
