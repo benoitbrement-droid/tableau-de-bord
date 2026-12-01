@@ -18,21 +18,23 @@ header h1{margin:0;font-size:1.25rem;font-weight:700}
 header h1 span{color:var(--sunset)}
 .meta{font-size:.85rem;opacity:.9}
 .meta.stale{color:var(--sunset);font-weight:700}
-main{padding:clamp(12px,2vw,24px) clamp(16px,3vw,32px);max-width:1500px;margin:auto}
+main{padding:clamp(10px,1.5vw,20px) clamp(10px,1.5vw,20px);max-width:1800px;margin:0 auto}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
 .kpi{background:var(--card);border-radius:var(--r);padding:12px 16px;border-left:5px solid var(--lagoon)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .kpi b{display:block;font-size:1.8rem;color:var(--abyss)}
 .kpi.hot{border-color:var(--red)}.kpi.warn{border-color:var(--sunset)}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
-section.col{background:var(--card);border-radius:var(--r);padding:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;align-items:start}
+@media (min-width:1100px){.cols{grid-template-columns:repeat(4,minmax(0,1fr))}}
+section.col{background:var(--card);border-radius:var(--r);padding:12px;min-width:0}
 section.col h2{margin:0 0 4px;font-size:1.05rem;color:var(--abyss);display:flex;justify-content:space-between}
 section.col p.hint{margin:0 0 10px;color:var(--muted);font-size:.82rem}
 .count{background:var(--arctic);border-radius:20px;padding:0 10px;font-size:.9rem}
 ul.cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.card{border:1px solid var(--line);border-radius:8px;padding:9px 11px;border-left:4px solid var(--lagoon)}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 9px;font-size:.92rem;border-left:4px solid var(--lagoon)}
 .card.late{border-left-color:var(--red)}.card.mid{border-left-color:var(--sunset)}
-.card .top{display:flex;justify-content:space-between;gap:8px;font-weight:500}
+.card .top{display:flex;justify-content:space-between;gap:8px;font-weight:500;align-items:flex-start}
+.card .top .tag{flex:none}
 .card .sub{color:var(--muted);font-size:.85rem}
 .card .links{margin-top:4px;display:flex;gap:12px;font-size:.85rem}
 .age{white-space:nowrap;font-size:.8rem;font-weight:700;color:var(--abyss)}
@@ -95,6 +97,7 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
     <section class="col" aria-labelledby="h1" data-col="l1"><h2 id="h1">📥 À traiter <span class="count" id="c1"></span></h2><p class="hint">Reçus, pas encore de réponse de ta part</p><ul class="cards" id="l1"></ul><button type="button" class="showdone" id="sd1" hidden></button></section>
     <section class="col" aria-labelledby="h2"><h2 id="h2">🔔 À relancer <span class="count" id="c2"></span></h2><p class="hint">Envoyés sans réponse depuis 5 jours ou plus</p><ul class="cards" id="l2"></ul><button type="button" class="showdone" id="sd2" hidden></button></section>
     <section class="col" aria-labelledby="h3"><h2 id="h3">⏳ En attente de réponse <span class="count" id="c3"></span></h2><p class="hint">Envoyés il y a moins de 5 jours, ou retour attendu d'un collègue</p><ul class="cards" id="l3"></ul><button type="button" class="showdone" id="sd3" hidden></button></section>
+    <section class="col" aria-labelledby="h4"><h2 id="h4">🔑 Licences <span class="count" id="c4"></span></h2><p class="hint">À faire, envoyées sans réponse, à vérifier · <a href="#licences">détail</a></p><ul class="cards" id="l4"></ul></section>
   </div>
   <h2 class="big">Affaires en cours (Pipedrive)</h2>
   <div class="filters" id="filters" role="group" aria-label="Filtrer les affaires"></div>
@@ -219,6 +222,15 @@ function renderLic(){
     el('td',{className:'c'},chk(x.key,'licence',`${x.ref} ${x.client_final}`)),
     el('td',{},x.deal?link(`https://balea.pipedrive.com/deal/${x.deal}`,x.ref):x.ref),el('td',{textContent:x.client_final}),el('td',{textContent:x.materiel}),
     el('td',{textContent:fdate(x.gagnee)}),el('td',{},el('span',{className:'tag '+licCls(x.groupe),textContent:x.statut})),el('td',{textContent:x.action||''})));
+  const order=g=>(g=(g||'').toLowerCase(),g.includes('faire')?0:g.includes('attente')?1:g.includes('vérifier')?2:3);
+  const top=[...ofm.map(x=>({...x,src:'FM'})),...oau.map(x=>({...x,src:'autre'}))].filter(x=>order(x.groupe)<3).sort((a,b)=>order(a.groupe)-order(b.groupe));
+  $('c4').textContent=top.length;
+  $('l4').replaceChildren(...(top.length?top.map(x=>{const cls=order(x.groupe)===0?'late':order(x.groupe)===1?'mid':'';
+    const li=el('li',{className:'card '+cls}),body=el('div',{className:'body'});
+    body.append(el('div',{className:'top'},el('span',{textContent:`${x.ref} · ${x.client_final}${x.site?' · '+x.site:''}`}),el('span',{className:'tag '+licCls(x.groupe),textContent:x.statut||x.groupe})));
+    body.append(el('div',{className:'sub',textContent:[x.materiel,x.action].filter(Boolean).join(' — ')}));
+    if(x.deal)body.append(el('div',{className:'links'},link(`https://balea.pipedrive.com/deal/${x.deal}`,`Affaire ${x.ref}`)));
+    li.append(chk(x.key,'licence',`${x.ref} ${x.client_final}`),body);return li;}):[el('li',{className:'sub',textContent:'Rien ici 👍'})]));
   const all=[...ofm,...oau], cnt=f=>all.filter(x=>f((x.groupe||'').toLowerCase())).length;
   const k=[['hot',cnt(g=>g.includes('faire')),'licences à faire'],['warn',cnt(g=>g.includes('attente')),'envoyées, sans réponse'],['',cnt(g=>g.includes('vérifier')),'à vérifier'],
     ['',eur2.format(ofm.filter(x=>!/^fait/i.test(x.groupe)).reduce((s,x)=>s+(x.montant||0),0)),'FM restant à facturer (prorata)']];
