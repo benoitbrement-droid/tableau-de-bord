@@ -29,7 +29,7 @@ mails=[]
 for m in json.load(open(mails_f)):
     d=gid(m["msg"]); deal=m.get("deal")
     mails.append(dict(key=f"m:{m['thread']}:{m['msg']}",kind=m["kind"],who=m["who"],org=m.get("org",""),subject=m["subject"],
-        date=d.strftime('%Y-%m-%d'),days=days(d),url=G+quote(m.get("q") or m["subject"],safe=""),deal=deal,dealUrl=(P+str(deal)) if deal else None))
+        date=d.strftime('%Y-%m-%d'),days=days(d),url=G+quote((m.get("q") or m["subject"])+" newer_than:60d",safe=""),deal=deal,dealUrl=(P+str(deal)) if deal else None))
 
 raw=json.load(open(deals_f)); raw=raw.get("data",raw) if isinstance(raw,dict) else raw
 deals=[]
