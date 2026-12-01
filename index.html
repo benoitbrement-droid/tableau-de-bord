@@ -65,6 +65,8 @@ td.num{text-align:right;white-space:nowrap}
 tr.done td{opacity:.55}tr.done td:nth-child(2){text-decoration:line-through}
 td.c{width:34px;text-align:center}
 .showdone{margin:10px 0 0;border:0;background:none;color:var(--lagoon);text-decoration:underline;cursor:pointer;font:inherit;font-size:.85rem;padding:0}
+.sub3{font-size:1rem;color:var(--abyss);margin:18px 0 8px}.sub3 .hint{font-weight:400;color:var(--muted);font-size:.8rem}
+.t-lic-fait{background:#dff3e4;color:#1d6b35}.t-lic-attente{background:#fff1cc;color:#7a5800}.t-lic-faire{background:#fde2df;color:#8e2418}.t-lic-verif{background:#e6e9ee;color:#3d4757}.t-lic-2027{background:#dceff5;color:#1d5c70}
 .sync{font-size:.8rem;opacity:.85;margin-left:8px}
 footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -98,6 +100,16 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
   <div class="filters" id="filters" role="group" aria-label="Filtrer les affaires"></div>
   <button type="button" class="showdone" id="sd4" hidden></button>
   <div class="tablewrap"><table><thead><tr><th class="c"><span class="sr">Traité</span>✓</th><th>Affaire</th><th>Étape</th><th>Valeur</th><th>Dernier mail</th><th>Statut</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <section aria-labelledby="hlic" id="licences">
+    <h2 class="big" id="hlic">Licences logicielles</h2>
+    <div class="kpis" id="lickpis"></div>
+    <h3 class="sub3">FM Logistic <span class="hint" id="licsrc"></span></h3>
+    <div class="tablewrap"><table><thead><tr><th class="c">✓</th><th>Réf.</th><th>Client final · site</th><th>Matériel</th><th>Livraison</th><th>Devis</th><th>Statut</th><th>Action</th><th class="num">Montant HT</th></tr></thead><tbody id="tbfm"></tbody></table></div>
+    <button type="button" class="showdone" id="sd5" hidden></button>
+    <h3 class="sub3">Autres affaires gagnées</h3>
+    <div class="tablewrap"><table><thead><tr><th class="c">✓</th><th>Affaire</th><th>Client</th><th>Matériel / logiciel</th><th>Gagnée le</th><th>Statut licence</th><th>Action</th></tr></thead><tbody id="tbau"></tbody></table></div>
+    <button type="button" class="showdone" id="sd6" hidden></button>
+  </section>
 </main>
 <footer>Mis à jour automatiquement chaque matin de semaine · données chiffrées · <button id="logout" style="border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Oublier le mot de passe sur ce PC</button></footer>
 </div>
@@ -111,7 +123,7 @@ const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const KEY='balea-dash-pw', DONE='balea-dash-done';
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 
-let DATA=null, done=new Set(JSON.parse(store.get(DONE)||'[]')), show={l1:false,l2:false,l3:false,deals:false}, filter='actives';
+let DATA=null, done=new Set(JSON.parse(store.get(DONE)||'[]')), show={l1:false,l2:false,l3:false,deals:false,tbfm:false,tbau:false}, filter='actives';
 const saveDone=()=>store.set(DONE,JSON.stringify([...done]));
 
 async function decrypt(pw){
@@ -185,6 +197,33 @@ function renderDeals(){
   b.textContent=show.deals?'Masquer les affaires traitées':`Voir les affaires traitées (${closed.length})`;
   b.onclick=()=>{show.deals=!show.deals;renderDeals();};
 }
+
+// --- licences ---
+function licCls(g){g=(g||'').toLowerCase();return g.startsWith('fait')?'t-lic-fait':g.includes('attente')?'t-lic-attente':g.includes('faire')?'t-lic-faire':g.includes('2027')?'t-lic-2027':'t-lic-verif';}
+const eur2=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2});
+function fdate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')?sfmt.format(new Date(v))+'/'+v.slice(2,4):(v||'—');}
+function renderLic(){
+  const L=DATA.licences; const sec=$('licences'); if(!L){sec.hidden=true;return;}
+  $('licsrc').textContent=L.source_fm?`· repris du ${L.source_fm}`:'';
+  const fm=L.fm.map(x=>({...x,key:x.key||`l:${x.ref}:${x.statut}`})), au=L.autres.map(x=>({...x,key:x.key||`l:${x.ref}:${x.statut}`}));
+  const part=(rows,id,btn,draw)=>{const open=rows.filter(r=>!done.has(r.key)),closed=rows.filter(r=>done.has(r.key));
+    $(id).replaceChildren(...(show[id]?rows:open).map(draw));const b=$(btn);b.hidden=!closed.length;
+    b.textContent=show[id]?'Masquer les lignes traitées':`Voir les lignes traitées (${closed.length})`;b.onclick=()=>{show[id]=!show[id];renderLic();};return open;};
+  const ofm=part(fm,'tbfm','sd5',x=>el('tr',{className:done.has(x.key)?'done':''},
+    el('td',{className:'c'},chk(x.key,'licence',`${x.ref} ${x.client_final}`)),
+    el('td',{textContent:x.ref}),el('td',{textContent:`${x.client_final} · ${x.site}`}),el('td',{textContent:x.materiel}),
+    el('td',{textContent:fdate(x.livraison)}),el('td',{textContent:x.devis||'—'}),
+    el('td',{},el('span',{className:'tag '+licCls(x.groupe),textContent:x.statut||x.groupe})),
+    el('td',{textContent:x.action||''}),el('td',{className:'num',textContent:x.montant?eur2.format(x.montant):'—'})));
+  const oau=part(au,'tbau','sd6',x=>el('tr',{className:done.has(x.key)?'done':''},
+    el('td',{className:'c'},chk(x.key,'licence',`${x.ref} ${x.client_final}`)),
+    el('td',{},x.deal?link(`https://balea.pipedrive.com/deal/${x.deal}`,x.ref):x.ref),el('td',{textContent:x.client_final}),el('td',{textContent:x.materiel}),
+    el('td',{textContent:fdate(x.gagnee)}),el('td',{},el('span',{className:'tag '+licCls(x.groupe),textContent:x.statut})),el('td',{textContent:x.action||''})));
+  const all=[...ofm,...oau], cnt=f=>all.filter(x=>f((x.groupe||'').toLowerCase())).length;
+  const k=[['hot',cnt(g=>g.includes('faire')),'licences à faire'],['warn',cnt(g=>g.includes('attente')),'envoyées, sans réponse'],['',cnt(g=>g.includes('vérifier')),'à vérifier'],
+    ['',eur2.format(ofm.filter(x=>!/^fait/i.test(x.groupe)).reduce((s,x)=>s+(x.montant||0),0)),'FM restant à facturer (prorata)']];
+  $('lickpis').replaceChildren(...k.map(([c,v,t])=>el('div',{className:'kpi '+c},el('b',{textContent:v}),el('span',{textContent:t}))));
+}
 function render(){
   const M=DATA.mails;
   const recv=M.filter(m=>m.kind==='recv').sort((a,b)=>a.days-b.days);
@@ -194,14 +233,15 @@ function render(){
   const act=DATA.deals.filter(d=>['repondre','relancer','encours'].includes(d.status)&&!done.has(d.key));
   const k=[['hot',n1,'mails à traiter'],['warn',n2,'relances à faire'],['',act.length,'affaires actives'],['',eur.format(act.reduce((s,d)=>s+d.value,0)),'valeur des affaires actives'],['warn',DATA.deals.filter(d=>d.status==='dort'&&!done.has(d.key)).length,'affaires qui dorment']];
   $('kpis').replaceChildren(...k.map(([c,v,t])=>el('div',{className:'kpi '+c},el('b',{textContent:v}),el('span',{textContent:t}))));
-  renderDeals();
+  renderDeals(); renderLic();
 }
 function start(data){
   DATA=data;
   for(const m of DATA.mails)m.key ??= 'm:'+m.url.split('/').pop();
   for(const d of DATA.deals)d.key ??= `d:${d.id}:${d.lastMail||''}`;
   // on oublie les coches d'éléments qui ont disparu ou changé (nouveau message)
-  const keys=new Set([...DATA.mails,...DATA.deals].map(x=>x.key));
+  const lk=DATA.licences?[...DATA.licences.fm,...DATA.licences.autres].map(x=>x.key||`l:${x.ref}:${x.statut}`):[];
+  const keys=new Set([...DATA.mails,...DATA.deals].map(x=>x.key).concat(lk));
   done=new Set([...done].filter(k=>keys.has(k))); saveDone();
   const g=new Date(DATA.generated), stale=(Date.now()-g)/36e5>30;
   $('gen').replaceChildren(`Mis à jour ${dfmt.format(g)}${stale?' — ⚠ pas à jour':''}`,el('span',{className:'sync',id:'syncst',textContent:DATA.sync?.url?'':'· coches gardées sur ce PC'}));
