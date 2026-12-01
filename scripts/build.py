@@ -5,6 +5,8 @@ mails.json : [{"thread","msg","who","org","subject","kind":"sent|recv","deal":in
   - kind=recv : dernier message reçu (adressé à Benoît ou en copie) sans réponse de sa part
 deals.json : sortie brute de Pipedrive getDeals (data), affaires ouvertes de Benoît,
              avec last_incoming_mail_time / last_outgoing_mail_time.
+Variables d'environnement optionnelles : SYNC_URL et SYNC_TOKEN (synchro des coches via Apps Script),
+GMAIL_BASE (préfixe des liens Gmail).
 """
 import json, sys, os, base64, datetime as dt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -23,7 +25,7 @@ def p(s): return dt.datetime.fromisoformat(s.replace('Z','+00:00')) if s else No
 mails=[]
 for m in json.load(open(mails_f)):
     d=gid(m["msg"]); deal=m.get("deal")
-    mails.append(dict(kind=m["kind"],who=m["who"],org=m.get("org",""),subject=m["subject"],
+    mails.append(dict(key=f"m:{m['thread']}:{m['msg']}",kind=m["kind"],who=m["who"],org=m.get("org",""),subject=m["subject"],
         date=d.strftime('%Y-%m-%d'),days=days(d),url=G+m["thread"],deal=deal,dealUrl=(P+str(deal)) if deal else None))
 
 raw=json.load(open(deals_f)); raw=raw.get("data",raw) if isinstance(raw,dict) else raw
@@ -38,11 +40,12 @@ for x in raw:
     elif out and (not inc or out>inc) and days(out)>=5: st='relancer'
     if last is None or days(last)>30:
         st='dort' if stage in ('Devis','Négociation','Budget/Planning','Réflexion','Cde incomplète') else 'froid'
-    deals.append(dict(id=x["id"],title=x["title"],stage=stage,value=x.get("value") or 0,
+    deals.append(dict(key=f"d:{x['id']}:{last.strftime('%Y-%m-%d') if last else ''}",id=x["id"],title=x["title"],stage=stage,value=x.get("value") or 0,
         lastMail=last.strftime('%Y-%m-%d') if last else None,days=days(last) if last else None,
         lastDir=('out' if (out and (not inc or out>=inc)) else 'in') if last else None,status=st,url=P+str(x["id"])))
 
-data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals),ensure_ascii=False).encode()
+sync=dict(url=os.environ.get('SYNC_URL',''),token=os.environ.get('SYNC_TOKEN',''))
+data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals,sync=sync),ensure_ascii=False).encode()
 salt,iv,it=os.urandom(16),os.urandom(12),250000
 key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
 e=lambda b:base64.b64encode(b).decode()

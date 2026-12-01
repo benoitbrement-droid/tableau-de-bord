@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Compteur">
+  <circle cx="32" cy="34" r="29" fill="#4F5E75"/>
+  <path d="M10 40 A23 23 0 0 1 21 14" fill="none" stroke="#2A809C" stroke-width="6" stroke-linecap="round"/>
+  <path d="M24 12 A23 23 0 0 1 44 13" fill="none" stroke="#F5F6F8" stroke-width="6" stroke-linecap="round"/>
+  <path d="M47 15 A23 23 0 0 1 54 40" fill="none" stroke="#FCBE28" stroke-width="6" stroke-linecap="round"/>
+  <line x1="32" y1="36" x2="46" y2="20" stroke="#FCBE28" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="36" r="5" fill="#F5F6F8"/>
+  <rect x="24" y="47" width="16" height="5" rx="2.5" fill="#2A809C"/>
+</svg>

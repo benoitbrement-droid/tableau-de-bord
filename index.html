@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Tableau de bord commercial — Benoît · Balea</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="apple-touch-icon" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -19,6 +21,7 @@ header h1 span{color:var(--sunset)}
 main{padding:clamp(12px,2vw,24px) clamp(16px,3vw,32px);max-width:1500px;margin:auto}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
 .kpi{background:var(--card);border-radius:var(--r);padding:12px 16px;border-left:5px solid var(--lagoon)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .kpi b{display:block;font-size:1.8rem;color:var(--abyss)}
 .kpi.hot{border-color:var(--red)}.kpi.warn{border-color:var(--sunset)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
@@ -54,13 +57,22 @@ td.num{text-align:right;white-space:nowrap}
 #lock button{background:var(--lagoon);color:#fff;border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:500;cursor:pointer;width:100%}
 #err{color:var(--red);min-height:1.2em;margin:8px 0 0}
 [hidden]{display:none!important}
+.brand{display:flex;align-items:center;gap:10px}
+.card{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:start}
+.card>.body{min-width:0}
+.chk{width:20px;height:20px;margin:2px 0 0;accent-color:var(--lagoon);cursor:pointer}
+.card.done{opacity:.55}.card.done .top span:first-child{text-decoration:line-through}
+tr.done td{opacity:.55}tr.done td:nth-child(2){text-decoration:line-through}
+td.c{width:34px;text-align:center}
+.showdone{margin:10px 0 0;border:0;background:none;color:var(--lagoon);text-decoration:underline;cursor:pointer;font:inherit;font-size:.85rem;padding:0}
+.sync{font-size:.8rem;opacity:.85;margin-left:8px}
 footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="lock">
-  <h1>Tableau de bord commercial</h1>
+  <h1 class="brand"><img src="logo.svg" alt="" width="40" height="40">Tableau de bord commercial</h1>
   <form id="f">
     <label for="pw">Mot de passe</label>
     <input id="pw" type="password" autocomplete="current-password" required>
@@ -72,19 +84,20 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
 
 <div id="app" hidden>
 <header>
-  <h1><span>balea</span> · Tableau de bord de Benoît</h1>
+  <h1 class="brand"><img src="logo.svg" alt="" width="34" height="34"><span>Tableau de bord</span> de Benoît</h1>
   <div class="meta" id="gen"></div>
 </header>
 <main>
   <div class="kpis" id="kpis"></div>
   <div class="cols">
-    <section class="col" aria-labelledby="h1"><h2 id="h1">📥 À traiter <span class="count" id="c1"></span></h2><p class="hint">Reçus, pas encore de réponse de ta part</p><ul class="cards" id="l1"></ul></section>
-    <section class="col" aria-labelledby="h2"><h2 id="h2">🔔 À relancer <span class="count" id="c2"></span></h2><p class="hint">Envoyés sans réponse depuis 5 jours ou plus</p><ul class="cards" id="l2"></ul></section>
-    <section class="col" aria-labelledby="h3"><h2 id="h3">⏳ En attente de réponse <span class="count" id="c3"></span></h2><p class="hint">Envoyés il y a moins de 5 jours</p><ul class="cards" id="l3"></ul></section>
+    <section class="col" aria-labelledby="h1" data-col="l1"><h2 id="h1">📥 À traiter <span class="count" id="c1"></span></h2><p class="hint">Reçus, pas encore de réponse de ta part</p><ul class="cards" id="l1"></ul><button type="button" class="showdone" id="sd1" hidden></button></section>
+    <section class="col" aria-labelledby="h2"><h2 id="h2">🔔 À relancer <span class="count" id="c2"></span></h2><p class="hint">Envoyés sans réponse depuis 5 jours ou plus</p><ul class="cards" id="l2"></ul><button type="button" class="showdone" id="sd2" hidden></button></section>
+    <section class="col" aria-labelledby="h3"><h2 id="h3">⏳ En attente de réponse <span class="count" id="c3"></span></h2><p class="hint">Envoyés il y a moins de 5 jours</p><ul class="cards" id="l3"></ul><button type="button" class="showdone" id="sd3" hidden></button></section>
   </div>
   <h2 class="big">Affaires en cours (Pipedrive)</h2>
   <div class="filters" id="filters" role="group" aria-label="Filtrer les affaires"></div>
-  <div class="tablewrap"><table><thead><tr><th>Affaire</th><th>Étape</th><th>Valeur</th><th>Dernier mail</th><th>Statut</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <button type="button" class="showdone" id="sd4" hidden></button>
+  <div class="tablewrap"><table><thead><tr><th class="c"><span class="sr">Traité</span>✓</th><th>Affaire</th><th>Étape</th><th>Valeur</th><th>Dernier mail</th><th>Statut</th></tr></thead><tbody id="tb"></tbody></table></div>
 </main>
 <footer>Mis à jour automatiquement chaque matin de semaine · données chiffrées · <button id="logout" style="border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Oublier le mot de passe sur ce PC</button></footer>
 </div>
@@ -95,67 +108,114 @@ const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximum
 const dfmt=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
 const sfmt=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit'});
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const KEY='balea-dash-pw';
+const KEY='balea-dash-pw', DONE='balea-dash-done';
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+
+let DATA=null, done=new Set(JSON.parse(store.get(DONE)||'[]')), show={l1:false,l2:false,l3:false,deals:false}, filter='actives';
+const saveDone=()=>store.set(DONE,JSON.stringify([...done]));
 
 async function decrypt(pw){
   const blob=await (await fetch('data.enc.json',{cache:'no-store'})).json();
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(blob.salt),iterations:blob.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(blob.iv)},key,b64(blob.ct));
-  return JSON.parse(new TextDecoder().decode(pt));
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(blob.iv)},key,b64(blob.ct))));
 }
 function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);for(const k of kids)e.append(k);return e;}
 function link(href,text){return el('a',{href,textContent:text,target:'_blank',rel:'noopener'});}
 function ageTxt(d){return d===0?"aujourd'hui":d===1?'hier':`il y a ${d} j`;}
 
+// --- synchro des coches (Google Sheet via Apps Script) ---
+function syncStatus(t){const g=$('syncst');if(g)g.textContent=t;}
+async function pull(){
+  const s=DATA?.sync; if(!s?.url) return;
+  try{const r=await (await fetch(`${s.url}?t=${encodeURIComponent(s.token)}`)).json();
+    if(r.ok){for(const k of r.checked)done.add(k);saveDone();syncStatus('· coches synchronisées');render();}}
+  catch{syncStatus('· synchro indisponible (coches gardées sur ce PC)');}
+}
+function push(k,checked,type,label){
+  const s=DATA?.sync; if(!s?.url) return;
+  fetch(s.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t:s.token,k,s:checked,type,l:label})}).catch(()=>{});
+}
+function toggle(k,checked,type,label){
+  checked?done.add(k):done.delete(k); saveDone(); push(k,checked,type,label); render();
+}
+function chk(k,type,label){
+  const c=el('input',{type:'checkbox',className:'chk',checked:done.has(k),title:'Marquer comme traité'});
+  c.setAttribute('aria-label',`Traité : ${label}`);
+  c.addEventListener('change',()=>toggle(k,c.checked,type,label)); return c;
+}
+
 function card(m){
   const cls=m.days>=10?'late':m.days>=5?'mid':'';
-  const li=el('li',{className:'card '+cls});
-  li.append(el('div',{className:'top'},el('span',{textContent:`${m.who} · ${m.org}`}),el('span',{className:'age',textContent:ageTxt(m.days)})));
-  li.append(el('div',{className:'sub',textContent:m.subject}));
+  const label=`${m.who} · ${m.subject}`;
+  const li=el('li',{className:'card '+cls+(done.has(m.key)?' done':'')});
+  const body=el('div',{className:'body'});
+  body.append(el('div',{className:'top'},el('span',{textContent:`${m.who} · ${m.org}`}),el('span',{className:'age',textContent:ageTxt(m.days)})));
+  body.append(el('div',{className:'sub',textContent:m.subject}));
   const l=el('div',{className:'links'},link(m.url,'Ouvrir le mail'));
   if(m.dealUrl)l.append(link(m.dealUrl,`Affaire A${m.deal}`));
-  li.append(l);return li;
+  body.append(l); li.append(chk(m.key,'mail',label),body); return li;
 }
-function fill(ul,count,items){ul.replaceChildren(...items.map(card));count.textContent=items.length;if(!items.length)ul.append(el('li',{className:'sub',textContent:'Rien ici 👍'}));}
+function fill(id,items){
+  const open=items.filter(m=>!done.has(m.key)), closed=items.filter(m=>done.has(m.key));
+  const shown=show[id]?[...open,...closed]:open;
+  $(id).replaceChildren(...shown.map(card));
+  if(!open.length&&!show[id])$(id).append(el('li',{className:'sub',textContent:'Rien ici 👍'}));
+  $('c'+id.slice(1)).textContent=open.length;
+  const b=$('sd'+id.slice(1)); b.hidden=!closed.length;
+  b.textContent=show[id]?'Masquer les traités':`Voir les traités (${closed.length})`;
+  b.onclick=()=>{show[id]=!show[id];render();};
+  return open.length;
+}
 
 const LABEL={repondre:'Client a écrit',relancer:'À relancer',encours:'En cours',dort:'Dort (> 30 j)',froid:'Sans échange récent'};
-let DEALS=[],filter='actives';
+const ORDER=['repondre','relancer','encours','dort','froid'];
 function renderDeals(){
   const pick=filter==='actives'?d=>['repondre','relancer','encours'].includes(d.status):filter==='tout'?()=>true:d=>d.status===filter;
-  const rows=DEALS.filter(pick).sort((a,b)=>(['repondre','relancer','encours','dort','froid'].indexOf(a.status)-['repondre','relancer','encours','dort','froid'].indexOf(b.status))||(b.value-a.value));
-  $('tb').replaceChildren(...rows.map(d=>el('tr',{},
+  const all=DATA.deals.filter(pick), closed=all.filter(d=>done.has(d.key));
+  const rows=all.filter(d=>show.deals||!done.has(d.key)).sort((a,b)=>(ORDER.indexOf(a.status)-ORDER.indexOf(b.status))||(b.value-a.value));
+  $('tb').replaceChildren(...rows.map(d=>el('tr',{className:done.has(d.key)?'done':''},
+    el('td',{className:'c'},chk(d.key,'affaire',d.title)),
     el('td',{},link(d.url,d.title)),el('td',{textContent:d.stage}),el('td',{className:'num',textContent:d.value?eur.format(d.value):'—'}),
     el('td',{textContent:d.lastMail?`${sfmt.format(new Date(d.lastMail))} (${d.lastDir==='in'?'reçu':'envoyé'}, ${ageTxt(d.days)})`:'aucun'}),
     el('td',{},el('span',{className:'tag t-'+d.status,textContent:LABEL[d.status]})))));
   for(const b of $('filters').children)b.setAttribute('aria-pressed',b.dataset.f===filter);
+  const b=$('sd4'); b.hidden=!closed.length;
+  b.textContent=show.deals?'Masquer les affaires traitées':`Voir les affaires traitées (${closed.length})`;
+  b.onclick=()=>{show.deals=!show.deals;renderDeals();};
 }
-function render(data){
-  const g=new Date(data.generated);
-  const stale=(Date.now()-g)/36e5>30;
-  $('gen').textContent=`Mis à jour ${dfmt.format(g)}${stale?' — ⚠ pas à jour':''}`;
-  if(stale)$('gen').classList.add('stale');
-  const recv=data.mails.filter(m=>m.kind==='recv').sort((a,b)=>a.days-b.days);
-  const late=data.mails.filter(m=>m.kind==='sent'&&m.days>=5).sort((a,b)=>b.days-a.days);
-  const wait=data.mails.filter(m=>m.kind==='sent'&&m.days<5).sort((a,b)=>b.days-a.days);
-  fill($('l1'),$('c1'),recv);fill($('l2'),$('c2'),late);fill($('l3'),$('c3'),wait);
-  DEALS=data.deals;
-  const act=DEALS.filter(d=>['repondre','relancer','encours'].includes(d.status));
-  const k=[['hot',recv.length,'mails à traiter'],['warn',late.length,'relances à faire'],['',act.length,'affaires actives'],['',eur.format(act.reduce((s,d)=>s+d.value,0)),'valeur des affaires actives'],['warn',DEALS.filter(d=>d.status==='dort').length,'affaires qui dorment']];
+function render(){
+  const M=DATA.mails;
+  const recv=M.filter(m=>m.kind==='recv').sort((a,b)=>a.days-b.days);
+  const late=M.filter(m=>m.kind==='sent'&&m.days>=5).sort((a,b)=>b.days-a.days);
+  const wait=M.filter(m=>m.kind==='sent'&&m.days<5).sort((a,b)=>b.days-a.days);
+  const n1=fill('l1',recv),n2=fill('l2',late);fill('l3',wait);
+  const act=DATA.deals.filter(d=>['repondre','relancer','encours'].includes(d.status)&&!done.has(d.key));
+  const k=[['hot',n1,'mails à traiter'],['warn',n2,'relances à faire'],['',act.length,'affaires actives'],['',eur.format(act.reduce((s,d)=>s+d.value,0)),'valeur des affaires actives'],['warn',DATA.deals.filter(d=>d.status==='dort'&&!done.has(d.key)).length,'affaires qui dorment']];
   $('kpis').replaceChildren(...k.map(([c,v,t])=>el('div',{className:'kpi '+c},el('b',{textContent:v}),el('span',{textContent:t}))));
+  renderDeals();
+}
+function start(data){
+  DATA=data;
+  for(const m of DATA.mails)m.key ??= 'm:'+m.url.split('/').pop();
+  for(const d of DATA.deals)d.key ??= `d:${d.id}:${d.lastMail||''}`;
+  // on oublie les coches d'éléments qui ont disparu ou changé (nouveau message)
+  const keys=new Set([...DATA.mails,...DATA.deals].map(x=>x.key));
+  done=new Set([...done].filter(k=>keys.has(k))); saveDone();
+  const g=new Date(DATA.generated), stale=(Date.now()-g)/36e5>30;
+  $('gen').replaceChildren(`Mis à jour ${dfmt.format(g)}${stale?' — ⚠ pas à jour':''}`,el('span',{className:'sync',id:'syncst',textContent:DATA.sync?.url?'':'· coches gardées sur ce PC'}));
+  if(stale)$('gen').classList.add('stale');
   const F=[['actives','Actives'],['repondre','Client a écrit'],['relancer','À relancer'],['dort','Qui dorment'],['tout','Toutes']];
   $('filters').replaceChildren(...F.map(([f,t])=>{const b=el('button',{type:'button',textContent:t});b.dataset.f=f;b.onclick=()=>{filter=f;renderDeals();};return b;}));
-  renderDeals();
-  $('lock').hidden=true;$('app').hidden=false;
+  render(); $('lock').hidden=true; $('app').hidden=false; pull();
 }
 async function open(pw,remember){
-  try{const d=await decrypt(pw);if(remember){try{localStorage.setItem(KEY,pw)}catch{}}render(d);}
-  catch(e){$('err').textContent='Mot de passe incorrect.';try{localStorage.removeItem(KEY)}catch{}}
+  try{const d=await decrypt(pw);if(remember)store.set(KEY,pw);start(d);}
+  catch{$('err').textContent='Mot de passe incorrect.';store.del(KEY);}
 }
 $('f').onsubmit=e=>{e.preventDefault();open($('pw').value,$('rem').checked);};
-$('logout').onclick=()=>{try{localStorage.removeItem(KEY)}catch{};location.reload();};
-let saved=null;try{saved=localStorage.getItem(KEY)}catch{}
-if(saved)open(saved,false);else $('pw').focus();
+$('logout').onclick=()=>{store.del(KEY);location.reload();};
+const saved=store.get(KEY); if(saved)open(saved,false);else $('pw').focus();
 </script>
 </body>
 </html>
