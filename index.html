@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tableau de bord commercial — Benoît · Balea</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--sunset:#FCBE28;--abyss:#4F5E75;--lagoon:#2A809C;--arctic:#F5F6F8;--ink:#1f2633;--muted:#5d6878;--line:#dde1e8;--red:#c0392b;--card:#fff;--r:10px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Roboto,system-ui,sans-serif;background:var(--arctic);color:var(--ink);font-size:15px;line-height:1.4}
+header{background:var(--abyss);color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;border-bottom:4px solid var(--sunset)}
+header h1{margin:0;font-size:1.25rem;font-weight:700}
+header h1 span{color:var(--sunset)}
+.meta{font-size:.85rem;opacity:.9}
+.meta.stale{color:var(--sunset);font-weight:700}
+main{padding:clamp(12px,2vw,24px) clamp(16px,3vw,32px);max-width:1500px;margin:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--card);border-radius:var(--r);padding:12px 16px;border-left:5px solid var(--lagoon)}
+.kpi b{display:block;font-size:1.8rem;color:var(--abyss)}
+.kpi.hot{border-color:var(--red)}.kpi.warn{border-color:var(--sunset)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+section.col{background:var(--card);border-radius:var(--r);padding:14px}
+section.col h2{margin:0 0 4px;font-size:1.05rem;color:var(--abyss);display:flex;justify-content:space-between}
+section.col p.hint{margin:0 0 10px;color:var(--muted);font-size:.82rem}
+.count{background:var(--arctic);border-radius:20px;padding:0 10px;font-size:.9rem}
+ul.cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.card{border:1px solid var(--line);border-radius:8px;padding:9px 11px;border-left:4px solid var(--lagoon)}
+.card.late{border-left-color:var(--red)}.card.mid{border-left-color:var(--sunset)}
+.card .top{display:flex;justify-content:space-between;gap:8px;font-weight:500}
+.card .sub{color:var(--muted);font-size:.85rem}
+.card .links{margin-top:4px;display:flex;gap:12px;font-size:.85rem}
+.age{white-space:nowrap;font-size:.8rem;font-weight:700;color:var(--abyss)}
+.card.late .age{color:var(--red)}
+a{color:var(--lagoon)}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--sunset);outline-offset:2px}
+h2.big{margin:28px 0 10px;color:var(--abyss);font-size:1.15rem}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.filters button{border:1px solid var(--abyss);background:#fff;color:var(--abyss);border-radius:20px;padding:5px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--abyss);color:#fff}
+.tablewrap{overflow-x:auto;background:var(--card);border-radius:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{background:var(--abyss);color:#fff;font-weight:500;position:sticky;top:0}
+td.num{text-align:right;white-space:nowrap}
+.tag{display:inline-block;border-radius:12px;padding:1px 9px;font-size:.78rem;font-weight:500;white-space:nowrap}
+.t-repondre{background:#fde2df;color:#8e2418}.t-relancer{background:#fff1cc;color:#7a5800}.t-encours{background:#dceff5;color:#1d5c70}.t-dort{background:#e6e9ee;color:#3d4757}.t-froid{background:#f0f1f4;color:#6b7480}
+#lock{max-width:380px;margin:12vh auto;background:#fff;border-radius:var(--r);padding:28px;border-top:5px solid var(--sunset)}
+#lock h1{margin:0 0 12px;font-size:1.2rem;color:var(--abyss)}
+#lock label{display:block;margin:10px 0 4px;font-weight:500}
+#lock input[type=password]{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;font:inherit}
+#lock .row{display:flex;align-items:center;gap:8px;margin:12px 0}
+#lock button{background:var(--lagoon);color:#fff;border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:500;cursor:pointer;width:100%}
+#err{color:var(--red);min-height:1.2em;margin:8px 0 0}
+[hidden]{display:none!important}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="lock">
+  <h1>Tableau de bord commercial</h1>
+  <form id="f">
+    <label for="pw">Mot de passe</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <div class="row"><input id="rem" type="checkbox" checked><label for="rem" style="margin:0;font-weight:400">Se souvenir sur ce PC</label></div>
+    <button type="submit">Ouvrir</button>
+    <p id="err" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+<header>
+  <h1><span>balea</span> · Tableau de bord de Benoît</h1>
+  <div class="meta" id="gen"></div>
+</header>
+<main>
+  <div class="kpis" id="kpis"></div>
+  <div class="cols">
+    <section class="col" aria-labelledby="h1"><h2 id="h1">📥 À traiter <span class="count" id="c1"></span></h2><p class="hint">Reçus, pas encore de réponse de ta part</p><ul class="cards" id="l1"></ul></section>
+    <section class="col" aria-labelledby="h2"><h2 id="h2">🔔 À relancer <span class="count" id="c2"></span></h2><p class="hint">Envoyés sans réponse depuis 5 jours ou plus</p><ul class="cards" id="l2"></ul></section>
+    <section class="col" aria-labelledby="h3"><h2 id="h3">⏳ En attente de réponse <span class="count" id="c3"></span></h2><p class="hint">Envoyés il y a moins de 5 jours</p><ul class="cards" id="l3"></ul></section>
+  </div>
+  <h2 class="big">Affaires en cours (Pipedrive)</h2>
+  <div class="filters" id="filters" role="group" aria-label="Filtrer les affaires"></div>
+  <div class="tablewrap"><table><thead><tr><th>Affaire</th><th>Étape</th><th>Valeur</th><th>Dernier mail</th><th>Statut</th></tr></thead><tbody id="tb"></tbody></table></div>
+</main>
+<footer>Mis à jour automatiquement chaque matin de semaine · données chiffrées · <button id="logout" style="border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Oublier le mot de passe sur ce PC</button></footer>
+</div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const eur=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const dfmt=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const sfmt=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit'});
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const KEY='balea-dash-pw';
+
+async function decrypt(pw){
+  const blob=await (await fetch('data.enc.json',{cache:'no-store'})).json();
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(blob.salt),iterations:blob.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(blob.iv)},key,b64(blob.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function el(tag,props={},...kids){const e=document.createElement(tag);Object.assign(e,props);for(const k of kids)e.append(k);return e;}
+function link(href,text){return el('a',{href,textContent:text,target:'_blank',rel:'noopener'});}
+function ageTxt(d){return d===0?"aujourd'hui":d===1?'hier':`il y a ${d} j`;}
+
+function card(m){
+  const cls=m.days>=10?'late':m.days>=5?'mid':'';
+  const li=el('li',{className:'card '+cls});
+  li.append(el('div',{className:'top'},el('span',{textContent:`${m.who} · ${m.org}`}),el('span',{className:'age',textContent:ageTxt(m.days)})));
+  li.append(el('div',{className:'sub',textContent:m.subject}));
+  const l=el('div',{className:'links'},link(m.url,'Ouvrir le mail'));
+  if(m.dealUrl)l.append(link(m.dealUrl,`Affaire A${m.deal}`));
+  li.append(l);return li;
+}
+function fill(ul,count,items){ul.replaceChildren(...items.map(card));count.textContent=items.length;if(!items.length)ul.append(el('li',{className:'sub',textContent:'Rien ici 👍'}));}
+
+const LABEL={repondre:'Client a écrit',relancer:'À relancer',encours:'En cours',dort:'Dort (> 30 j)',froid:'Sans échange récent'};
+let DEALS=[],filter='actives';
+function renderDeals(){
+  const pick=filter==='actives'?d=>['repondre','relancer','encours'].includes(d.status):filter==='tout'?()=>true:d=>d.status===filter;
+  const rows=DEALS.filter(pick).sort((a,b)=>(['repondre','relancer','encours','dort','froid'].indexOf(a.status)-['repondre','relancer','encours','dort','froid'].indexOf(b.status))||(b.value-a.value));
+  $('tb').replaceChildren(...rows.map(d=>el('tr',{},
+    el('td',{},link(d.url,d.title)),el('td',{textContent:d.stage}),el('td',{className:'num',textContent:d.value?eur.format(d.value):'—'}),
+    el('td',{textContent:d.lastMail?`${sfmt.format(new Date(d.lastMail))} (${d.lastDir==='in'?'reçu':'envoyé'}, ${ageTxt(d.days)})`:'aucun'}),
+    el('td',{},el('span',{className:'tag t-'+d.status,textContent:LABEL[d.status]})))));
+  for(const b of $('filters').children)b.setAttribute('aria-pressed',b.dataset.f===filter);
+}
+function render(data){
+  const g=new Date(data.generated);
+  const stale=(Date.now()-g)/36e5>30;
+  $('gen').textContent=`Mis à jour ${dfmt.format(g)}${stale?' — ⚠ pas à jour':''}`;
+  if(stale)$('gen').classList.add('stale');
+  const recv=data.mails.filter(m=>m.kind==='recv').sort((a,b)=>a.days-b.days);
+  const late=data.mails.filter(m=>m.kind==='sent'&&m.days>=5).sort((a,b)=>b.days-a.days);
+  const wait=data.mails.filter(m=>m.kind==='sent'&&m.days<5).sort((a,b)=>b.days-a.days);
+  fill($('l1'),$('c1'),recv);fill($('l2'),$('c2'),late);fill($('l3'),$('c3'),wait);
+  DEALS=data.deals;
+  const act=DEALS.filter(d=>['repondre','relancer','encours'].includes(d.status));
+  const k=[['hot',recv.length,'mails à traiter'],['warn',late.length,'relances à faire'],['',act.length,'affaires actives'],['',eur.format(act.reduce((s,d)=>s+d.value,0)),'valeur des affaires actives'],['warn',DEALS.filter(d=>d.status==='dort').length,'affaires qui dorment']];
+  $('kpis').replaceChildren(...k.map(([c,v,t])=>el('div',{className:'kpi '+c},el('b',{textContent:v}),el('span',{textContent:t}))));
+  const F=[['actives','Actives'],['repondre','Client a écrit'],['relancer','À relancer'],['dort','Qui dorment'],['tout','Toutes']];
+  $('filters').replaceChildren(...F.map(([f,t])=>{const b=el('button',{type:'button',textContent:t});b.dataset.f=f;b.onclick=()=>{filter=f;renderDeals();};return b;}));
+  renderDeals();
+  $('lock').hidden=true;$('app').hidden=false;
+}
+async function open(pw,remember){
+  try{const d=await decrypt(pw);if(remember){try{localStorage.setItem(KEY,pw)}catch{}}render(d);}
+  catch(e){$('err').textContent='Mot de passe incorrect.';try{localStorage.removeItem(KEY)}catch{}}
+}
+$('f').onsubmit=e=>{e.preventDefault();open($('pw').value,$('rem').checked);};
+$('logout').onclick=()=>{try{localStorage.removeItem(KEY)}catch{};location.reload();};
+let saved=null;try{saved=localStorage.getItem(KEY)}catch{}
+if(saved)open(saved,false);else $('pw').focus();
+</script>
+</body>
+</html>
