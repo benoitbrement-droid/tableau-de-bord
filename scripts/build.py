@@ -1,6 +1,7 @@
 """Construit data.enc.json pour le tableau de bord.
 Usage : python3 scripts/build.py MOT_DE_PASSE mails.json deals.json
-mails.json : [{"thread","msg","who","org","subject","kind":"sent|recv","deal":int|null}]
+mails.json : [{"thread","msg","who","org","subject","q","kind":"sent|wait|recv","deal":int|null}]
+  - q : requête Gmail qui retrouve le fil (ex. "subject:(mots du sujet réel) nomdefamille") — sert au lien « Ouvrir le mail »
   - kind=sent : dernier message du fil envoyé par Benoît à un externe, sans réponse
   - kind=recv : dernier message reçu (adressé à Benoît ou en copie) qui demande une action de Benoît
   - kind=wait : Benoît attend un retour de l'autre (ex. collègue qui doit revenir vers lui) → colonne « En attente »
@@ -16,7 +17,8 @@ from cryptography.hazmat.primitives import hashes
 
 pw, mails_f, deals_f = sys.argv[1], sys.argv[2], sys.argv[3]
 NOW = dt.datetime.now(dt.timezone.utc)
-G = os.environ.get("GMAIL_BASE", "https://mail.google.com/mail/u/0/#all/thread-f:")
+G = os.environ.get("GMAIL_BASE", "https://mail.google.com/mail/u/0/#search/")
+from urllib.parse import quote
 P = "https://balea.pipedrive.com/deal/"
 STAGES = {1:"Contact",2:"Besoin",3:"Réflexion",4:"Devis",5:"Négociation",14:"Budget/Planning",15:"Cde incomplète",21:"Go/No Go"}
 def gid(h): return dt.datetime.fromtimestamp((int(h,16)>>20)/1000, dt.timezone.utc)
@@ -27,7 +29,7 @@ mails=[]
 for m in json.load(open(mails_f)):
     d=gid(m["msg"]); deal=m.get("deal")
     mails.append(dict(key=f"m:{m['thread']}:{m['msg']}",kind=m["kind"],who=m["who"],org=m.get("org",""),subject=m["subject"],
-        date=d.strftime('%Y-%m-%d'),days=days(d),url=G+str(int(m["thread"],16)),deal=deal,dealUrl=(P+str(deal)) if deal else None))
+        date=d.strftime('%Y-%m-%d'),days=days(d),url=G+quote(m.get("q") or m["subject"],safe=""),deal=deal,dealUrl=(P+str(deal)) if deal else None))
 
 raw=json.load(open(deals_f)); raw=raw.get("data",raw) if isinstance(raw,dict) else raw
 deals=[]
