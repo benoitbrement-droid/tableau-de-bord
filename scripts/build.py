@@ -1,0 +1,50 @@
+"""Construit data.enc.json pour le tableau de bord.
+Usage : python3 scripts/build.py MOT_DE_PASSE mails.json deals.json
+mails.json : [{"thread","msg","who","org","subject","kind":"sent|recv","deal":int|null}]
+  - kind=sent : dernier message du fil envoyé par Benoît à un externe, sans réponse
+  - kind=recv : dernier message reçu (adressé à Benoît ou en copie) sans réponse de sa part
+deals.json : sortie brute de Pipedrive getDeals (data), affaires ouvertes de Benoît,
+             avec last_incoming_mail_time / last_outgoing_mail_time.
+"""
+import json, sys, os, base64, datetime as dt
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from cryptography.hazmat.primitives import hashes
+
+pw, mails_f, deals_f = sys.argv[1], sys.argv[2], sys.argv[3]
+NOW = dt.datetime.now(dt.timezone.utc)
+G = os.environ.get("GMAIL_BASE", "https://mail.google.com/mail/#all/")
+P = "https://balea.pipedrive.com/deal/"
+STAGES = {1:"Contact",2:"Besoin",3:"Réflexion",4:"Devis",5:"Négociation",14:"Budget/Planning",15:"Cde incomplète",21:"Go/No Go"}
+def gid(h): return dt.datetime.fromtimestamp((int(h,16)>>20)/1000, dt.timezone.utc)
+def days(d): return (NOW-d).days
+def p(s): return dt.datetime.fromisoformat(s.replace('Z','+00:00')) if s else None
+
+mails=[]
+for m in json.load(open(mails_f)):
+    d=gid(m["msg"]); deal=m.get("deal")
+    mails.append(dict(kind=m["kind"],who=m["who"],org=m.get("org",""),subject=m["subject"],
+        date=d.strftime('%Y-%m-%d'),days=days(d),url=G+m["thread"],deal=deal,dealUrl=(P+str(deal)) if deal else None))
+
+raw=json.load(open(deals_f)); raw=raw.get("data",raw) if isinstance(raw,dict) else raw
+deals=[]
+for x in raw:
+    if x.get("status","open")!="open": continue
+    inc,out=p(x.get("last_incoming_mail_time")),p(x.get("last_outgoing_mail_time"))
+    stage=STAGES.get(x.get("stage_id"),str(x.get("stage_id")))
+    last=max([t for t in (inc,out) if t],default=None)
+    st='encours'
+    if inc and (not out or inc>out) and days(inc)<=14: st='repondre'
+    elif out and (not inc or out>inc) and days(out)>=5: st='relancer'
+    if last is None or days(last)>30:
+        st='dort' if stage in ('Devis','Négociation','Budget/Planning','Réflexion','Cde incomplète') else 'froid'
+    deals.append(dict(id=x["id"],title=x["title"],stage=stage,value=x.get("value") or 0,
+        lastMail=last.strftime('%Y-%m-%d') if last else None,days=days(last) if last else None,
+        lastDir=('out' if (out and (not inc or out>=inc)) else 'in') if last else None,status=st,url=P+str(x["id"])))
+
+data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals),ensure_ascii=False).encode()
+salt,iv,it=os.urandom(16),os.urandom(12),250000
+key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
+e=lambda b:base64.b64encode(b).decode()
+json.dump(dict(salt=e(salt),iv=e(iv),iter=it,ct=e(AESGCM(key).encrypt(iv,data,None))),open('data.enc.json','w'))
+print(f"OK {len(mails)} mails, {len(deals)} affaires")
