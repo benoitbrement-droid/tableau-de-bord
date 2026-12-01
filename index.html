@@ -92,7 +92,7 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
   <div class="cols">
     <section class="col" aria-labelledby="h1" data-col="l1"><h2 id="h1">📥 À traiter <span class="count" id="c1"></span></h2><p class="hint">Reçus, pas encore de réponse de ta part</p><ul class="cards" id="l1"></ul><button type="button" class="showdone" id="sd1" hidden></button></section>
     <section class="col" aria-labelledby="h2"><h2 id="h2">🔔 À relancer <span class="count" id="c2"></span></h2><p class="hint">Envoyés sans réponse depuis 5 jours ou plus</p><ul class="cards" id="l2"></ul><button type="button" class="showdone" id="sd2" hidden></button></section>
-    <section class="col" aria-labelledby="h3"><h2 id="h3">⏳ En attente de réponse <span class="count" id="c3"></span></h2><p class="hint">Envoyés il y a moins de 5 jours</p><ul class="cards" id="l3"></ul><button type="button" class="showdone" id="sd3" hidden></button></section>
+    <section class="col" aria-labelledby="h3"><h2 id="h3">⏳ En attente de réponse <span class="count" id="c3"></span></h2><p class="hint">Envoyés il y a moins de 5 jours, ou retour attendu d'un collègue</p><ul class="cards" id="l3"></ul><button type="button" class="showdone" id="sd3" hidden></button></section>
   </div>
   <h2 class="big">Affaires en cours (Pipedrive)</h2>
   <div class="filters" id="filters" role="group" aria-label="Filtrer les affaires"></div>
@@ -188,7 +188,7 @@ function render(){
   const M=DATA.mails;
   const recv=M.filter(m=>m.kind==='recv').sort((a,b)=>a.days-b.days);
   const late=M.filter(m=>m.kind==='sent'&&m.days>=5).sort((a,b)=>b.days-a.days);
-  const wait=M.filter(m=>m.kind==='sent'&&m.days<5).sort((a,b)=>b.days-a.days);
+  const wait=M.filter(m=>(m.kind==='sent'&&m.days<5)||m.kind==='wait').sort((a,b)=>b.days-a.days);
   const n1=fill('l1',recv),n2=fill('l2',late);fill('l3',wait);
   const act=DATA.deals.filter(d=>['repondre','relancer','encours'].includes(d.status)&&!done.has(d.key));
   const k=[['hot',n1,'mails à traiter'],['warn',n2,'relances à faire'],['',act.length,'affaires actives'],['',eur.format(act.reduce((s,d)=>s+d.value,0)),'valeur des affaires actives'],['warn',DATA.deals.filter(d=>d.status==='dort'&&!done.has(d.key)).length,'affaires qui dorment']];

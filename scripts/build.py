@@ -2,7 +2,8 @@
 Usage : python3 scripts/build.py MOT_DE_PASSE mails.json deals.json
 mails.json : [{"thread","msg","who","org","subject","kind":"sent|recv","deal":int|null}]
   - kind=sent : dernier message du fil envoyé par Benoît à un externe, sans réponse
-  - kind=recv : dernier message reçu (adressé à Benoît ou en copie) sans réponse de sa part
+  - kind=recv : dernier message reçu (adressé à Benoît ou en copie) qui demande une action de Benoît
+  - kind=wait : Benoît attend un retour de l'autre (ex. collègue qui doit revenir vers lui) → colonne « En attente »
 deals.json : sortie brute de Pipedrive getDeals (data), affaires ouvertes de Benoît,
              avec last_incoming_mail_time / last_outgoing_mail_time.
 Variables d'environnement optionnelles : SYNC_URL et SYNC_TOKEN (synchro des coches via Apps Script),
