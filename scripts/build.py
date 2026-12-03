@@ -1,6 +1,7 @@
 """Construit data.enc.json pour le tableau de bord.
 Usage : python3 scripts/build.py MOT_DE_PASSE mails.json deals.json
 mails.json : [{"thread","msg","who","org","subject","q","kind":"sent|wait|recv","deal":int|null}]
+  - detail : 1 à 2 lignes concrètes sur la demande (quantité, type de chariot / matériel, montage ou options, réf. dossier)
   - q : requête Gmail qui retrouve le fil (ex. "subject:(mots du sujet réel) nomdefamille") — sert au lien « Ouvrir le mail »
   - kind=sent : dernier message du fil envoyé par Benoît à un externe, sans réponse
   - kind=recv : dernier message reçu (adressé à Benoît ou en copie) qui demande une action de Benoît
@@ -28,7 +29,7 @@ def p(s): return dt.datetime.fromisoformat(s.replace('Z','+00:00')) if s else No
 mails=[]
 for m in json.load(open(mails_f)):
     d=gid(m["msg"]); deal=m.get("deal")
-    mails.append(dict(key=f"m:{m['thread']}:{m['msg']}",kind=m["kind"],who=m["who"],org=m.get("org",""),subject=m["subject"],
+    mails.append(dict(key=f"m:{m['thread']}:{m['msg']}",kind=m["kind"],detail=m.get("detail"),who=m["who"],org=m.get("org",""),subject=m["subject"],
         date=d.strftime('%Y-%m-%d'),days=days(d),url=G+quote((m.get("q") or m["subject"])+" newer_than:60d",safe=""),deal=deal,dealUrl=(P+str(deal)) if deal else None))
 
 raw=json.load(open(deals_f)); raw=raw.get("data",raw) if isinstance(raw,dict) else raw

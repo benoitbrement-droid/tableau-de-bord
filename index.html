@@ -36,6 +36,7 @@ ul.cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .card .top{display:flex;justify-content:space-between;gap:8px;font-weight:500;align-items:flex-start}
 .card .top .tag{flex:none}
 .card .sub{color:var(--muted);font-size:.85rem}
+.card .detail{font-size:.82rem;color:var(--ink);background:var(--arctic);border-radius:6px;padding:4px 7px;margin-top:4px;line-height:1.35}
 .card .links{margin-top:4px;display:flex;gap:12px;font-size:.85rem}
 .age{white-space:nowrap;font-size:.8rem;font-weight:700;color:var(--abyss)}
 .card.late .age{color:var(--red)}
@@ -168,6 +169,7 @@ function card(m){
   const body=el('div',{className:'body'});
   body.append(el('div',{className:'top'},el('span',{textContent:`${m.who} · ${m.org}`}),el('span',{className:'age',textContent:m.manual?'📌 tâche':ageTxt(m.days)})));
   body.append(el('div',{className:'sub',textContent:m.subject}));
+  if(m.detail) body.append(el('div',{className:'detail',textContent:m.detail}));
   const l=el('div',{className:'links'}); if(m.url) l.append(link(gmailUrl(m.url),'Ouvrir le mail'));
   if(m.dealUrl)l.append(link(m.dealUrl,`Affaire A${m.deal}`));
   body.append(l); li.append(chk(m.key,'mail',label),body); return li;
