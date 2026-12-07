@@ -16,6 +16,14 @@ body{margin:0;font-family:Roboto,system-ui,sans-serif;background:var(--arctic);c
 header{background:var(--abyss);color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;border-bottom:4px solid var(--sunset)}
 header h1{margin:0;font-size:1.25rem;font-weight:700}
 header h1 span{color:var(--sunset)}
+.gauges{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
+.gauge{background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.18);border-radius:var(--r);padding:6px 10px 6px;display:grid;justify-items:center;min-width:132px}
+.gauge svg{width:112px;height:auto;display:block}
+.gauge .gv{font-size:1.15rem;font-weight:700;line-height:1.1;margin-top:-4px}
+.gauge .gl{font-size:.75rem;opacity:.9;text-align:center}
+.gauge .gt{font-size:.7rem;opacity:.75}
+.gauge .needle{transform-origin:60px 60px;transition:transform .8s ease-out}
+@media (prefers-reduced-motion:reduce){.gauge .needle{transition:none}}
 .meta{font-size:.85rem;opacity:.9}
 .meta.stale{color:var(--sunset);font-weight:700}
 main{padding:clamp(10px,1.5vw,20px) clamp(10px,1.5vw,20px);max-width:1800px;margin:0 auto}
@@ -91,6 +99,7 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
 <div id="app" hidden>
 <header>
   <h1 class="brand"><img src="logo.svg" alt="" width="34" height="34"><span>Tableau de bord</span> de Benoît</h1>
+  <ul class="gauges" id="gauges" aria-label="Délais moyens de fabrication, un an glissant"></ul>
   <div class="meta" id="gen"></div>
 </header>
 <main>
@@ -239,6 +248,30 @@ function renderLic(){
     ['',eur2.format(ofm.filter(x=>!/^fait/i.test(x.groupe)).reduce((s,x)=>s+(x.montant||0),0)),'FM restant à facturer (prorata)']];
   $('lickpis').replaceChildren(...k.map(([c,v,t])=>el('div',{className:'kpi '+c},el('b',{textContent:v}),el('span',{textContent:t}))));
 }
+// --- compteurs de délais (semaines, un an glissant) ---
+const nf1=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const SVG='http://www.w3.org/2000/svg', GMAX=20, ZONES=[[0,8,'#3fae6a'],[8,12,'#FCBE28'],[12,20,'#e0574a']];
+function sv(tag,a={}){const e=document.createElementNS(SVG,tag);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);return e;}
+function arc(a,b){const p=v=>{const t=Math.PI*(1-Math.min(v,GMAX)/GMAX);return[60+48*Math.cos(t),60-48*Math.sin(t)];};const[x1,y1]=p(a),[x2,y2]=p(b);return`M${x1.toFixed(1)} ${y1.toFixed(1)}A48 48 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;}
+function gauge(label,g,hist,key){
+  const li=el('li',{className:'gauge'}), svg=sv('svg',{viewBox:'0 0 120 68','aria-hidden':'true'});
+  for(const[a,b,c]of ZONES)svg.append(sv('path',{d:arc(a,b),stroke:c,'stroke-width':10,fill:'none'}));
+  for(let t=0;t<=GMAX;t+=4){const r=Math.PI*(1-t/GMAX);svg.append(sv('line',{x1:60+36*Math.cos(r),y1:60-36*Math.sin(r),x2:60+41*Math.cos(r),y2:60-41*Math.sin(r),stroke:'#fff','stroke-width':1.2,opacity:.7}));}
+  const v=g?.valeur, n=sv('g',{class:'needle'});
+  n.append(sv('line',{x1:60,y1:60,x2:20,y2:60,stroke:'#fff','stroke-width':3,'stroke-linecap':'round'}),sv('circle',{cx:60,cy:60,r:5,fill:'#fff'}));
+  svg.append(n); requestAnimationFrame(()=>{n.style.transform=`rotate(${v==null?0:Math.min(v,GMAX)/GMAX*180}deg)`;});
+  const old=(hist||[]).filter(h=>h[key]!=null&&(Date.now()-new Date(h.date))/864e5>=28).pop();
+  const tr=old&&v!=null?(v-old[key]):null;
+  const det=g?Object.entries(g.typos).map(([t,x])=>`${t} ${nf1.format(x.moy)} sem. (${x.chariots} ch.)`).join(' · '):'';
+  li.title=det; li.setAttribute('aria-label',`${label} : ${v==null?'pas de données':nf1.format(v)+' semaines'}. ${det}`);
+  li.append(svg,el('span',{className:'gv',textContent:v==null?'—':`${nf1.format(v)} sem.`}),el('span',{className:'gl',textContent:label}),
+    el('span',{className:'gt',textContent:tr==null?'1 an glissant':`${tr>0?'▲':tr<0?'▼':'='} ${nf1.format(Math.abs(tr))} sur 1 mois`}));
+  return li;
+}
+function renderGauges(){
+  const D=DATA.delais; if(!D){$('gauges').hidden=true;return;}
+  $('gauges').replaceChildren(gauge('Trolleys',D.trolley,D.hist,'trolley'),gauge('Transfo manut',D.manut,D.hist,'manut'),gauge('FW Cenon',D.cenon,D.hist,'cenon'));
+}
 function render(){
   const M=DATA.mails;
   const recv=M.filter(m=>m.kind==='recv').sort((a,b)=>a.days-b.days);
@@ -264,7 +297,7 @@ function start(data){
   if(stale)$('gen').classList.add('stale');
   const F=[['actives','Actives'],['repondre','Client a écrit'],['relancer','À relancer'],['dort','Qui dorment'],['tout','Toutes']];
   $('filters').replaceChildren(...F.map(([f,t])=>{const b=el('button',{type:'button',textContent:t});b.dataset.f=f;b.onclick=()=>{filter=f;renderDeals();};return b;}));
-  render(); $('lock').hidden=true; $('app').hidden=false; pull();
+  renderGauges(); render(); $('lock').hidden=true; $('app').hidden=false; pull();
 }
 async function open(pw,remember){
   try{const d=await decrypt(pw);if(remember)store.set(KEY,pw);start(d);}

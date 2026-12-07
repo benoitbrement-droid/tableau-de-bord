@@ -1,5 +1,5 @@
 """Construit data.enc.json pour le tableau de bord.
-Usage : python3 scripts/build.py MOT_DE_PASSE mails.json deals.json
+Usage : python3 scripts/build.py MOT_DE_PASSE mails.json deals.json   (lit aussi delais.json s'il est présent, cf. scripts/delais.py)
 mails.json : [{"thread","msg","who","org","subject","q","kind":"sent|wait|recv","deal":int|null}]
   - detail : 1 à 2 lignes concrètes sur la demande (quantité, type de chariot / matériel, montage ou options, réf. dossier)
   - q : requête Gmail qui retrouve le fil (ex. "subject:(mots du sujet réel) nomdefamille") — sert au lien « Ouvrir le mail »
@@ -49,14 +49,21 @@ for x in raw:
         lastDir=('out' if (out and (not inc or out>=inc)) else 'in') if last else None,status=st,url=P+str(x["id"])))
 
 # Conserver les sections licences et taches (tâches manuelles) (maintenue à la main par Claude) depuis le fichier chiffré précédent
-lic=None; taches=None
+lic=None; taches=None; old_delais=None
 try:
     old=json.load(open('data.enc.json')); k=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=base64.b64decode(old['salt']),iterations=old['iter']).derive(pw.encode())
     old_data=json.loads(AESGCM(k).decrypt(base64.b64decode(old['iv']),base64.b64decode(old["ct"]),None))
-    lic, taches = old_data.get('licences'), old_data.get('taches')
+    lic, taches = old_data.get('licences'), old_data.get('taches'); old_delais = old_data.get('delais')
 except Exception as e: print('licences non reprises :',e)
+# Délais de fabrication (compteurs du bandeau) : delais.json produit par scripts/delais.py ; sinon on garde le précédent.
+# Historique : une valeur par jour, gardée 400 jours, pour suivre l'évolution dans le temps.
+delais=old_delais
+if os.path.exists('delais.json'):
+    delais=json.load(open('delais.json')); hist=[h for h in ((old_delais or {}).get('hist') or []) if h.get('date')!=delais['date']]
+    hist.append(dict(date=delais['date'],trolley=delais['trolley']['valeur'],manut=delais['manut']['valeur'],cenon=delais['cenon']['valeur']))
+    delais['hist']=hist[-400:]
 sync=dict(url=os.environ.get('SYNC_URL',''),token=os.environ.get('SYNC_TOKEN',''))
-data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals,sync=sync,licences=lic,taches=taches),ensure_ascii=False).encode()
+data=json.dumps(dict(generated=NOW.isoformat(),mails=mails,deals=deals,sync=sync,licences=lic,taches=taches,delais=delais),ensure_ascii=False).encode()
 salt,iv,it=os.urandom(16),os.urandom(12),250000
 key=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=it).derive(pw.encode())
 e=lambda b:base64.b64encode(b).decode()
