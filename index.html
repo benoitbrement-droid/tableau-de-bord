@@ -16,12 +16,12 @@ body{margin:0;font-family:Roboto,system-ui,sans-serif;background:var(--arctic);c
 header{background:var(--abyss);color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;border-bottom:4px solid var(--sunset)}
 header h1{margin:0;font-size:1.25rem;font-weight:700}
 header h1 span{color:var(--sunset)}
-.gauges{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
-.gauge{background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.18);border-radius:var(--r);padding:6px 10px 6px;display:grid;justify-items:center;min-width:132px}
-.gauge svg{width:112px;height:auto;display:block}
-.gauge .gv{font-size:1.15rem;font-weight:700;line-height:1.1;margin-top:-4px}
-.gauge .gl{font-size:.75rem;opacity:.9;text-align:center}
-.gauge .gt{font-size:.7rem;opacity:.75}
+.gauges{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.gauge{background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.18);border-radius:var(--r);padding:4px 10px 4px 6px;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:6px;align-items:center}
+.gauge svg{width:58px;height:auto;display:block;grid-row:1/3}
+.gauge .gv{font-size:1rem;font-weight:700;line-height:1.1;white-space:nowrap}
+.gauge .gl{font-size:.72rem;opacity:.9;line-height:1.2;white-space:nowrap}
+.gauge .gt{display:none}
 .gauge .needle{transform-origin:60px 60px;transition:transform .8s ease-out}
 @media (prefers-reduced-motion:reduce){.gauge .needle{transition:none}}
 .meta{font-size:.85rem;opacity:.9}
@@ -264,8 +264,8 @@ function gauge(label,g,hist,key){
   const tr=old&&v!=null?(v-old[key]):null;
   const det=g?Object.entries(g.typos).map(([t,x])=>`${t} ${nf1.format(x.moy)} sem. (${x.chariots} ch.)`).join(' · '):'';
   li.title=det; li.setAttribute('aria-label',`${label} : ${v==null?'pas de données':nf1.format(v)+' semaines'}. ${det}`);
-  li.append(svg,el('span',{className:'gv',textContent:v==null?'—':`${nf1.format(v)} sem.`}),el('span',{className:'gl',textContent:label}),
-    el('span',{className:'gt',textContent:tr==null?'1 an glissant':`${tr>0?'▲':tr<0?'▼':'='} ${nf1.format(Math.abs(tr))} sur 1 mois`}));
+  li.append(svg,el('span',{className:'gv',textContent:v==null?'—':`${nf1.format(v)} sem.`}),el('span',{className:'gl',textContent:label+(tr==null?'':` ${tr>0?'▲':tr<0?'▼':'='}${nf1.format(Math.abs(tr))}`)}));
+  li.title=det+' · 1 an glissant'+(tr==null?'':' · tendance sur 1 mois');
   return li;
 }
 function renderGauges(){
