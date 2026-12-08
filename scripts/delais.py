@@ -1,5 +1,5 @@
 """Délais moyens de fabrication Balea, sur un an glissant (date d'expédition).
-Usage : python3 scripts/delais.py expedie.json > delais.json
+Usage : python3 scripts/delais.py expedie.json [coches.json] > delais.json
 expedie.json : valeurs brutes de l'onglet « Expédié le » du Tableau de Production
                (get_values 'Expédié le'!A1:E2000), soit la liste de lignes, soit {"values": [...]}.
 Une affaire = 2 lignes : ligne 1 = « Nx libellé » + col B ; ligne 2 = client + AR + col B.
@@ -8,7 +8,9 @@ Une affaire = 2 lignes : ligne 1 = « Nx libellé » + col B ; ligne 2 = client 
 Compteur = moyenne, par typologie, de la moyenne par chariot ; puis moyenne des typologies.
 FW Cenon a son propre compteur (exclu de « Transfo manut »).
 """
-import json, re, sys, datetime as dt
+import json, math, re, sys, datetime as dt
+
+def r1(x): return math.floor(x * 10 + 0.5) / 10  # arrondi identique à la page (Math.round)
 
 # Exclusions décidées par Benoît (clients qui imposent leur date de livraison) — à compléter à sa demande
 EXCLU_TROLLEYS = ["FM ESPAGNE", "FM CREPY", "OREAL ISRAEL"]  # dates de livraison imposées
@@ -60,19 +62,34 @@ def main(path):
                 (exclues if k else items).append(dict(x, motif=k) if k else x)
         i += 2
     dans = lambda x: START <= dt.date.fromisoformat(x["exp"]) <= TODAY
-    items = [x for x in items if dans(x)]; exclues = [x for x in exclues if dans(x)]
+    tous = [dict(x, defaut="in") for x in items if dans(x)] + [dict(x, defaut="out") for x in exclues if dans(x)]
+    # Identifiant stable par affaire (famille|expédition|client|typo|qté|rang si doublon) pour les coches de la page
+    vus = {}
+    for x in sorted(tous, key=lambda x: (x["exp"], x["client"], x["typo"], x["qty"], x["weeks"])):
+        base = f'{x["fam"]}|{x["exp"]}|{x["client"]}|{x["typo"]}|{x["qty"]}'
+        vus[base] = vus.get(base, 0) + 1; x["id"] = f"{base}|{vus[base]}"
+    # Coches de Benoît sur la page : clé « x:<id> » cochée = inverser le choix par défaut (inclure <-> exclure)
+    inv = set(k[2:] for k in COCHES if k.startswith("x:"))
+    for x in tous:
+        x["inclus"] = (x["defaut"] == "in") != (x["id"] in inv)
+        if not x["inclus"] and x["defaut"] == "in": x["motif"] = "coche"
     res = {}
     for fam in ("trolley", "manut", "cenon"):
-        v = [x for x in items if x["fam"] == fam]; typos = {}
+        f = sorted([x for x in tous if x["fam"] == fam], key=lambda x: x["exp"], reverse=True)
+        v = [x for x in f if x["inclus"]]; typos = {}
         for ty in sorted({x["typo"] for x in v}):
             w = [x for x in v if x["typo"] == ty]; n = sum(x["qty"] for x in w)
-            typos[ty] = dict(moy=round(sum(x["weeks"] * x["qty"] for x in w) / n, 1), chariots=n, affaires=len(w))
-        val = round(sum(t["moy"] for t in typos.values()) / len(typos), 1) if typos else None
-        res[fam] = dict(valeur=val, typos=typos, affaires=sorted(v, key=lambda x: x["exp"], reverse=True),
-                        exclues=sorted([x for x in exclues if x["fam"] == fam], key=lambda x: x["exp"], reverse=True))
+            typos[ty] = dict(moy=r1(sum(x["weeks"] * x["qty"] for x in w) / n), chariots=n, affaires=len(w))
+        val = r1(sum(t["moy"] for t in typos.values()) / len(typos)) if typos else None
+        res[fam] = dict(valeur=val, typos=typos, affaires=v, exclues=[x for x in f if not x["inclus"]])
     res.update(date=TODAY.isoformat(), debut=START.isoformat(),
                params=dict(exclu_trolleys=EXCLU_TROLLEYS, exclu_manut=EXCLU_MANUT, gmax=20, vert=8, orange=12))
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
+COCHES = []
 if __name__ == "__main__":
+    # 2e argument facultatif : coches.json = liste des clés actuellement cochées dans le Google Sheet des coches
+    if len(sys.argv) > 2:
+        try: COCHES = json.load(open(sys.argv[2]))
+        except (OSError, ValueError): COCHES = []
     main(sys.argv[1])

@@ -32,6 +32,10 @@ dialog.dl::backdrop{background:rgb(31 38 51/.55)}
 .dl header h2{margin:0;font-size:1.1rem}
 .dl header button{background:none;border:1px solid rgb(255 255 255/.5);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit}
 .dl .bd{padding:14px 18px 18px}
+.dl p.hint{color:var(--muted);font-size:.8rem}
+.dl td.why{color:var(--muted);font-size:.78rem;text-decoration:none}
+.dl tr.x td:not(:first-child):not(.why){color:var(--muted);text-decoration:line-through}
+.dl input[type=checkbox]{width:16px;height:16px;accent-color:var(--lagoon);cursor:pointer}
 .dl h3{font-size:.95rem;color:var(--abyss);margin:16px 0 6px}
 .dl h3:first-child{margin-top:0}
 .dl p,.dl ul{margin:0 0 6px;font-size:.88rem}
@@ -42,7 +46,6 @@ dialog.dl::backdrop{background:rgb(31 38 51/.55)}
 .dl th,.dl td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
 .dl th{color:var(--muted);font-weight:500;background:var(--arctic);position:static}
 .dl td.n,.dl th.n{text-align:right;font-variant-numeric:tabular-nums}
-.dl tr.x td{color:var(--muted);text-decoration:line-through}
 .dl .z{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .gauge .needle{transform-origin:60px 60px;transition:transform .8s ease-out}
 @media (prefers-reduced-motion:reduce){.gauge .needle{transition:none}}
@@ -177,7 +180,7 @@ function syncStatus(t){const g=$('syncst');if(g)g.textContent=t;}
 async function pull(){
   const s=DATA?.sync; if(!s?.url) return;
   try{const r=await (await fetch(`${s.url}?t=${encodeURIComponent(s.token)}`)).json();
-    if(r.ok){for(const k of r.checked)done.add(k);saveDone();syncStatus('· coches synchronisées');render();}}
+    if(r.ok){const srv=new Set(r.checked);for(const k of [...done])if(k.startsWith('x:')&&!srv.has(k))done.delete(k);for(const k of r.checked)done.add(k);saveDone();syncStatus('· coches synchronisées');render();if(DATA.delais)renderGauges();if($('dl').open)openDelais(DLCUR.label,DLCUR.key,true);}}
   catch{syncStatus('· synchro indisponible (coches gardées sur ce PC)');}
 }
 function push(k,checked,type,label){
@@ -299,15 +302,38 @@ const METH={
   cenon:'Transformations de chariots TPG / TPE / CPG pour FW Cenon uniquement. Délai = date de réception du chariot → date d’expédition.'};
 const dfmtc=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
 const dd=s=>dfmtc.format(new Date(s+'T12:00:00'));
-function openDelais(label,key){
-  const D=DATA.delais, g=D[key]||{}, P=D.params||{}, b=$('dlb');
+// Calcul des délais côté page : coche « Compter » = inclure ; clé x:<id> cochée = inverse du choix par défaut
+const incl=x=>(x.defaut!=='out')!==done.has('x:'+x.id);
+function calcDelais(key){
+  const g=DATA.delais[key]||{}, all=[...(g.affaires||[]),...(g.exclues||[])].sort((a,b)=>b.exp.localeCompare(a.exp));
+  if(!all.length||!all[0].id) return {...g,all:[]};           // ancien format sans identifiants
+  const v=all.filter(incl), typos={};
+  for(const ty of [...new Set(v.map(x=>x.typo))].sort()){const w=v.filter(x=>x.typo===ty),n=w.reduce((s,x)=>s+x.qty,0);
+    typos[ty]={moy:Math.round(w.reduce((s,x)=>s+x.weeks*x.qty,0)/n*10)/10,chariots:n,affaires:w.length};}
+  const t=Object.values(typos);
+  return {valeur:t.length?Math.round(t.reduce((s,x)=>s+x.moy,0)/t.length*10)/10:null,typos,all};
+}
+function setIncl(x,want){
+  const k='x:'+x.id, inv=want!==(x.defaut!=='out');
+  inv?done.add(k):done.delete(k); saveDone();
+  push(k,inv,'delai',`${want?'Compter':'Exclure'} ${x.client} ${x.typo} x${x.qty} exp. ${x.exp}`);
+  renderGauges(); if($('dl').open) openDelais(DLCUR.label,DLCUR.key,true);
+}
+let DLCUR=null;
+function openDelais(label,key,refresh){
+  DLCUR={label,key};
+  const D=DATA.delais, g=calcDelais(key), P=D.params||{}, b=$('dlb'), y=refresh?$('dl').scrollTop:0;
   $('dlt').textContent=`${label} — ${g.valeur==null?'pas de données':nf1.format(g.valeur)+' semaines'}`;
   const ex=key==='trolley'?P.exclu_trolleys:P.exclu_manut;
   const zone=(c,t)=>el('li',{},el('span',{className:'z',style:`background:${c}`}),t);
   const tbl=(cols,rows)=>{const t=el('table');t.append(el('thead',{},el('tr',{},...cols.map(([c,n])=>el('th',{className:n?'n':'',textContent:c})))));
     const tb=el('tbody');for(const r of rows)tb.append(r);t.append(tb);return t;};
-  const row=(x,cls)=>el('tr',{className:cls||''},el('td',{textContent:dd(x.exp)}),el('td',{textContent:x.client}),el('td',{textContent:x.typo}),
-    el('td',{className:'n',textContent:x.qty}),el('td',{className:'n',textContent:nf1.format(x.weeks)}),...(cls?[el('td',{textContent:x.motif})]:[]));
+  const row=x=>{const on=incl(x), c=el('input',{type:'checkbox',checked:on});
+    c.setAttribute('aria-label',`Compter ${x.client} ${x.typo} expédiée le ${dd(x.exp)}`); c.addEventListener('change',()=>setIncl(x,c.checked));
+    const why=on?(x.defaut==='out'?'réintégrée à la main':''):(x.defaut==='out'?`règle ${x.motif||''}`:'exclue à la main');
+    return el('tr',{className:on?'':'x'},el('td',{},c),el('td',{textContent:dd(x.exp)}),el('td',{textContent:x.client}),el('td',{textContent:x.typo}),
+      el('td',{className:'n',textContent:x.qty}),el('td',{className:'n',textContent:nf1.format(x.weeks)}),el('td',{className:'why',textContent:why}));};
+  const nIn=g.all.filter(incl).length, nMan=g.all.filter(x=>done.has('x:'+x.id)).length;
   const nodes=[
     el('h3',{textContent:'Méthode de calcul'}),
     el('p',{textContent:METH[key]}),
@@ -315,20 +341,19 @@ function openDelais(label,key){
     el('p',{textContent:'Valeur affichée = pour chaque typologie, moyenne des délais pondérée par le nombre de chariots ; puis moyenne simple des typologies (chaque typologie pèse autant).'}),
     el('h3',{textContent:'Échelle du compteur'}),
     el('ul',{className:'tags'},zone('#3fae6a',`vert ≤ ${P.vert??8} sem.`),zone('#FCBE28',`orange ${P.vert??8}–${P.orange??12} sem.`),zone('#e0574a',`rouge > ${P.orange??12} sem.`),el('li',{textContent:`échelle 0–${P.gmax??20} sem.`})),
-    el('h3',{textContent:'Exclusions (dates de livraison imposées)'}),
-    ex&&ex.length?el('ul',{className:'tags'},...ex.map(k=>el('li',{textContent:k}))):el('p',{textContent:key==='cenon'?'Aucune (mêmes exclusions que Transfo manut : aucune pour l’instant).':'Aucune.'}),
+    el('h3',{textContent:'Règles d’exclusion automatiques (dates de livraison imposées)'}),
+    ex&&ex.length?el('ul',{className:'tags'},...ex.map(k=>el('li',{textContent:k}))):el('p',{textContent:'Aucune.'}),
     el('h3',{textContent:'Moyennes par typologie'}),
     tbl([['Typologie'],['Moyenne (sem.)',1],['Chariots',1],['Affaires',1]],Object.entries(g.typos||{}).map(([t,x])=>el('tr',{},el('td',{textContent:t}),el('td',{className:'n',textContent:nf1.format(x.moy)}),el('td',{className:'n',textContent:x.chariots}),el('td',{className:'n',textContent:x.affaires})))),
-    el('h3',{textContent:`Affaires prises en compte (${(g.affaires||[]).length})`}),
-    tbl([['Expédiée le'],['Client'],['Typo'],['Qté',1],['Délai (sem.)',1]],(g.affaires||[]).map(x=>row(x)))];
-  if(g.exclues&&g.exclues.length) nodes.push(el('h3',{textContent:`Affaires exclues sur la période (${g.exclues.length})`}),
-    tbl([['Expédiée le'],['Client'],['Typo'],['Qté',1],['Délai (sem.)',1],['Règle']],g.exclues.map(x=>row(x,'x'))));
-  nodes.push(el('p',{style:'margin-top:12px;color:var(--muted)',textContent:'Pour ajouter ou retirer une exclusion, demande-le à Claude.'}));
-  b.replaceChildren(...nodes); $('dl').showModal(); $('dlx').focus();
+    el('h3',{textContent:`Affaires de la période — ${nIn} comptées sur ${g.all.length}${nMan?` · ${nMan} modifiée${nMan>1?'s':''} à la main`:''}`}),
+    el('p',{className:'hint',textContent:'Décoche une affaire pour la sortir du calcul, coche-la pour la remettre. Le compteur se met à jour tout de suite et le choix est gardé pour les prochains jours.'}),
+    tbl([['Compter'],['Expédiée le'],['Client'],['Typo'],['Qté',1],['Délai (sem.)',1],['']],g.all.map(row))];
+  b.replaceChildren(...nodes);
+  if(refresh){$('dl').scrollTop=y;} else {$('dl').showModal(); $('dlx').focus();}
 }
 function renderGauges(){
   const D=DATA.delais; if(!D){$('gauges').hidden=true;return;}
-  $('gauges').replaceChildren(gauge('Trolleys',D.trolley,D.hist,'trolley'),gauge('Transfo manut',D.manut,D.hist,'manut'),gauge('FW Cenon',D.cenon,D.hist,'cenon'));
+  $('gauges').replaceChildren(gauge('Trolleys',calcDelais('trolley'),D.hist,'trolley'),gauge('Transfo manut',calcDelais('manut'),D.hist,'manut'),gauge('FW Cenon',calcDelais('cenon'),D.hist,'cenon'));
 }
 function render(){
   const M=DATA.mails;
