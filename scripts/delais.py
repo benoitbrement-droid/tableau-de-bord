@@ -11,7 +11,7 @@ FW Cenon a son propre compteur (exclu de « Transfo manut »).
 import json, re, sys, datetime as dt
 
 # Exclusions décidées par Benoît (clients qui imposent leur date de livraison) — à compléter à sa demande
-EXCLU_TROLLEYS = ["FM ESPAGNE", "FM CREPY"]
+EXCLU_TROLLEYS = ["FM ESPAGNE", "FM CREPY", "OREAL ISRAEL"]  # dates de livraison imposées
 EXCLU_MANUT = []
 
 TODAY = dt.date.today()
