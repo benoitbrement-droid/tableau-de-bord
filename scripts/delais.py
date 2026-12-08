@@ -31,6 +31,7 @@ def cell(r, i): return (r[i] if len(r) > i else "") or ""
 def main(path):
     raw = json.load(open(path)); rows = raw.get("values", raw) if isinstance(raw, dict) else raw
     items = []  # dict(fam, typo, client, qty, weeks, exp)
+    exclues = []  # idem + motif (mot-clé d'exclusion)
     i = 0
     while i < len(rows) - 1:
         lab = cell(rows[i], 0); m = re.match(r'\s*(\d+)\s*[xX]\s', lab)
@@ -41,20 +42,25 @@ def main(path):
         t = re.search(r'\b(TPG|TPE|CPG)\b', up); tr = re.search(r'\b(S212|S216)\b', up)
         if t:
             ex = dates(cell(rows[i], 1)); rc = dates(cell(rows[i + 1], 1))
-            if ex and rc and not any(k in cu for k in EXCLU_MANUT):
+            if ex and rc:
                 fam = "cenon" if "CENON" in cu else "manut"
+                k = next((k for k in EXCLU_MANUT if k in cu), None)
                 parts = [(d, 1) for d in rc] if len(rc) == qty and qty > 1 else [(rc[0], qty)]
                 for d, q in parts:
-                    items.append(dict(fam=fam, typo=t.group(1), client=cli.split(" - AR")[0].strip(), qty=q,
-                                      weeks=round((ex[0] - d).days / 7, 1), exp=ex[0].isoformat()))
+                    x = dict(fam=fam, typo=t.group(1), client=cli.split(" - AR")[0].strip(), qty=q,
+                             weeks=round((ex[0] - d).days / 7, 1), exp=ex[0].isoformat())
+                    (exclues if k else items).append(dict(x, motif=k) if k else x)
         elif tr and "LOC" not in up.split():
             ex = dates(cell(rows[i + 1], 1)); ar = re.search(r'AR(\d{2})(\d{2})\d{3,}', cu)
-            if ex and ar and not any(k in cu for k in EXCLU_TROLLEYS):
+            if ex and ar:
                 d = dt.date(2000 + int(ar.group(1)), int(ar.group(2)), 15)
-                items.append(dict(fam="trolley", typo=tr.group(1), client=cli.split(" - AR")[0].strip(), qty=qty,
-                                  weeks=round((ex[-1] - d).days / 7, 1), exp=ex[-1].isoformat()))
+                k = next((k for k in EXCLU_TROLLEYS if k in cu), None)
+                x = dict(fam="trolley", typo=tr.group(1), client=cli.split(" - AR")[0].strip(), qty=qty,
+                         weeks=round((ex[-1] - d).days / 7, 1), exp=ex[-1].isoformat())
+                (exclues if k else items).append(dict(x, motif=k) if k else x)
         i += 2
-    items = [x for x in items if START <= dt.date.fromisoformat(x["exp"]) <= TODAY]
+    dans = lambda x: START <= dt.date.fromisoformat(x["exp"]) <= TODAY
+    items = [x for x in items if dans(x)]; exclues = [x for x in exclues if dans(x)]
     res = {}
     for fam in ("trolley", "manut", "cenon"):
         v = [x for x in items if x["fam"] == fam]; typos = {}
@@ -62,8 +68,10 @@ def main(path):
             w = [x for x in v if x["typo"] == ty]; n = sum(x["qty"] for x in w)
             typos[ty] = dict(moy=round(sum(x["weeks"] * x["qty"] for x in w) / n, 1), chariots=n, affaires=len(w))
         val = round(sum(t["moy"] for t in typos.values()) / len(typos), 1) if typos else None
-        res[fam] = dict(valeur=val, typos=typos, affaires=sorted(v, key=lambda x: x["exp"], reverse=True))
-    res.update(date=TODAY.isoformat(), debut=START.isoformat())
+        res[fam] = dict(valeur=val, typos=typos, affaires=sorted(v, key=lambda x: x["exp"], reverse=True),
+                        exclues=sorted([x for x in exclues if x["fam"] == fam], key=lambda x: x["exp"], reverse=True))
+    res.update(date=TODAY.isoformat(), debut=START.isoformat(),
+               params=dict(exclu_trolleys=EXCLU_TROLLEYS, exclu_manut=EXCLU_MANUT, gmax=20, vert=8, orange=12))
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
 if __name__ == "__main__":

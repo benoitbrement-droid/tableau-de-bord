@@ -22,6 +22,28 @@ header h1 span{color:var(--sunset)}
 .gauge .gv{font-size:1rem;font-weight:700;line-height:1.1;white-space:nowrap}
 .gauge .gl{font-size:.72rem;opacity:.9;line-height:1.2;white-space:nowrap}
 .gauge .gt{display:none}
+.gauge{padding:0;transition:background .15s}
+.gauge:hover,.gauge:has(button:focus-visible){background:rgb(255 255 255/.16)}
+.gauge button{all:unset;cursor:pointer;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:4px 10px 4px 6px;border-radius:var(--r)}
+.gauge button:focus-visible{outline:2px solid var(--sunset);outline-offset:2px}
+dialog.dl{border:0;border-radius:var(--r);padding:0;width:min(860px,94vw);max-height:88vh;color:var(--ink);box-shadow:0 12px 40px rgb(0 0 0/.3)}
+dialog.dl::backdrop{background:rgb(31 38 51/.55)}
+.dl header{position:sticky;top:0;z-index:1;padding:12px 18px}
+.dl header h2{margin:0;font-size:1.1rem}
+.dl header button{background:none;border:1px solid rgb(255 255 255/.5);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit}
+.dl .bd{padding:14px 18px 18px}
+.dl h3{font-size:.95rem;color:var(--abyss);margin:16px 0 6px}
+.dl h3:first-child{margin-top:0}
+.dl p,.dl ul{margin:0 0 6px;font-size:.88rem}
+.dl ul{padding-left:18px}
+.dl .tags{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0}
+.dl .tags li{background:var(--arctic);border:1px solid var(--line);border-radius:14px;padding:1px 10px;font-size:.82rem}
+.dl table{width:100%;border-collapse:collapse;font-size:.84rem}
+.dl th,.dl td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.dl th{color:var(--muted);font-weight:500;background:var(--arctic);position:static}
+.dl td.n,.dl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.dl tr.x td{color:var(--muted);text-decoration:line-through}
+.dl .z{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .gauge .needle{transform-origin:60px 60px;transition:transform .8s ease-out}
 @media (prefers-reduced-motion:reduce){.gauge .needle{transition:none}}
 .meta{font-size:.85rem;opacity:.9}
@@ -99,7 +121,7 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px}
 <div id="app" hidden>
 <header>
   <h1 class="brand"><img src="logo.svg" alt="" width="34" height="34"><span>Tableau de bord</span> de Benoît</h1>
-  <ul class="gauges" id="gauges" aria-label="Délais moyens de fabrication, un an glissant"></ul>
+  <ul class="gauges" id="gauges" aria-label="Délais moyens de fabrication, un an glissant (cliquer pour le détail)"></ul>
   <div class="meta" id="gen"></div>
 </header>
 <main>
@@ -263,10 +285,46 @@ function gauge(label,g,hist,key){
   const old=(hist||[]).filter(h=>h[key]!=null&&(Date.now()-new Date(h.date))/864e5>=28).pop();
   const tr=old&&v!=null?(v-old[key]):null;
   const det=g?Object.entries(g.typos).map(([t,x])=>`${t} ${nf1.format(x.moy)} sem. (${x.chariots} ch.)`).join(' · '):'';
-  li.title=det; li.setAttribute('aria-label',`${label} : ${v==null?'pas de données':nf1.format(v)+' semaines'}. ${det}`);
-  li.append(svg,el('span',{className:'gv',textContent:v==null?'—':`${nf1.format(v)} sem.`}),el('span',{className:'gl',textContent:label+(tr==null?'':` ${tr>0?'▲':tr<0?'▼':'='}${nf1.format(Math.abs(tr))}`)}));
+  li.title=det; li.dataset.al=(`${label} : ${v==null?'pas de données':nf1.format(v)+' semaines'}. ${det}`);
+  const bt=el('button',{type:'button',onclick:()=>openDelais(label,key)});
+  bt.setAttribute('aria-haspopup','dialog');
+  bt.append(svg,el('span',{className:'gv',textContent:v==null?'—':`${nf1.format(v)} sem.`}),el('span',{className:'gl',textContent:label+(tr==null?'':` ${tr>0?'▲':tr<0?'▼':'='}${nf1.format(Math.abs(tr))}`)}));
+  bt.setAttribute('aria-label',li.dataset.al+' Cliquer pour le détail.'); delete li.dataset.al; li.append(bt);
   li.title=det+' · 1 an glissant'+(tr==null?'':' · tendance sur 1 mois');
   return li;
+}
+const METH={
+  trolley:'Trolleys S212 / S216. Délai = date de l’AR (mois du n° d’AR, compté au 15 du mois) → date d’expédition. Les trolleys de location (LOC) ne comptent pas.',
+  manut:'Transformations de chariots TPG / TPE / CPG, hors FW Cenon. Délai = date de réception du chariot chez Balea → date d’expédition.',
+  cenon:'Transformations de chariots TPG / TPE / CPG pour FW Cenon uniquement. Délai = date de réception du chariot → date d’expédition.'};
+const dfmtc=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+const dd=s=>dfmtc.format(new Date(s+'T12:00:00'));
+function openDelais(label,key){
+  const D=DATA.delais, g=D[key]||{}, P=D.params||{}, b=$('dlb');
+  $('dlt').textContent=`${label} — ${g.valeur==null?'pas de données':nf1.format(g.valeur)+' semaines'}`;
+  const ex=key==='trolley'?P.exclu_trolleys:P.exclu_manut;
+  const zone=(c,t)=>el('li',{},el('span',{className:'z',style:`background:${c}`}),t);
+  const tbl=(cols,rows)=>{const t=el('table');t.append(el('thead',{},el('tr',{},...cols.map(([c,n])=>el('th',{className:n?'n':'',textContent:c})))));
+    const tb=el('tbody');for(const r of rows)tb.append(r);t.append(tb);return t;};
+  const row=(x,cls)=>el('tr',{className:cls||''},el('td',{textContent:dd(x.exp)}),el('td',{textContent:x.client}),el('td',{textContent:x.typo}),
+    el('td',{className:'n',textContent:x.qty}),el('td',{className:'n',textContent:nf1.format(x.weeks)}),...(cls?[el('td',{textContent:x.motif})]:[]));
+  const nodes=[
+    el('h3',{textContent:'Méthode de calcul'}),
+    el('p',{textContent:METH[key]}),
+    el('p',{textContent:`Période : expéditions du ${dd(D.debut)} au ${dd(D.date)} (un an glissant). Source : onglet « Expédié le » du Tableau de Production, relu chaque matin.`}),
+    el('p',{textContent:'Valeur affichée = pour chaque typologie, moyenne des délais pondérée par le nombre de chariots ; puis moyenne simple des typologies (chaque typologie pèse autant).'}),
+    el('h3',{textContent:'Échelle du compteur'}),
+    el('ul',{className:'tags'},zone('#3fae6a',`vert ≤ ${P.vert??8} sem.`),zone('#FCBE28',`orange ${P.vert??8}–${P.orange??12} sem.`),zone('#e0574a',`rouge > ${P.orange??12} sem.`),el('li',{textContent:`échelle 0–${P.gmax??20} sem.`})),
+    el('h3',{textContent:'Exclusions (dates de livraison imposées)'}),
+    ex&&ex.length?el('ul',{className:'tags'},...ex.map(k=>el('li',{textContent:k}))):el('p',{textContent:key==='cenon'?'Aucune (mêmes exclusions que Transfo manut : aucune pour l’instant).':'Aucune.'}),
+    el('h3',{textContent:'Moyennes par typologie'}),
+    tbl([['Typologie'],['Moyenne (sem.)',1],['Chariots',1],['Affaires',1]],Object.entries(g.typos||{}).map(([t,x])=>el('tr',{},el('td',{textContent:t}),el('td',{className:'n',textContent:nf1.format(x.moy)}),el('td',{className:'n',textContent:x.chariots}),el('td',{className:'n',textContent:x.affaires})))),
+    el('h3',{textContent:`Affaires prises en compte (${(g.affaires||[]).length})`}),
+    tbl([['Expédiée le'],['Client'],['Typo'],['Qté',1],['Délai (sem.)',1]],(g.affaires||[]).map(x=>row(x)))];
+  if(g.exclues&&g.exclues.length) nodes.push(el('h3',{textContent:`Affaires exclues sur la période (${g.exclues.length})`}),
+    tbl([['Expédiée le'],['Client'],['Typo'],['Qté',1],['Délai (sem.)',1],['Règle']],g.exclues.map(x=>row(x,'x'))));
+  nodes.push(el('p',{style:'margin-top:12px;color:var(--muted)',textContent:'Pour ajouter ou retirer une exclusion, demande-le à Claude.'}));
+  b.replaceChildren(...nodes); $('dl').showModal(); $('dlx').focus();
 }
 function renderGauges(){
   const D=DATA.delais; if(!D){$('gauges').hidden=true;return;}
@@ -297,6 +355,7 @@ function start(data){
   if(stale)$('gen').classList.add('stale');
   const F=[['actives','Actives'],['repondre','Client a écrit'],['relancer','À relancer'],['dort','Qui dorment'],['tout','Toutes']];
   $('filters').replaceChildren(...F.map(([f,t])=>{const b=el('button',{type:'button',textContent:t});b.dataset.f=f;b.onclick=()=>{filter=f;renderDeals();};return b;}));
+  $('dlx').onclick=()=>$('dl').close(); $('dl').addEventListener('click',e=>{if(e.target===$('dl'))$('dl').close();});
   renderGauges(); render(); $('lock').hidden=true; $('app').hidden=false; pull();
 }
 async function open(pw,remember){
@@ -307,5 +366,6 @@ $('f').onsubmit=e=>{e.preventDefault();open($('pw').value,$('rem').checked);};
 $('logout').onclick=()=>{store.del(KEY);location.reload();};
 const saved=store.get(KEY); if(saved)open(saved,false);else $('pw').focus();
 </script>
+<dialog class="dl" id="dl" aria-labelledby="dlt"><header><h2 id="dlt"></h2><button type="button" id="dlx">Fermer</button></header><div class="bd" id="dlb"></div></dialog>
 </body>
 </html>
