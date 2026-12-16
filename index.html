@@ -31,6 +31,8 @@ dialog.dl::backdrop{background:rgb(31 38 51/.55)}
 .dl header{position:sticky;top:0;z-index:1;padding:12px 18px}
 .dl header h2{margin:0;font-size:1.1rem}
 .dl header button{background:none;border:1px solid rgb(255 255 255/.5);color:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit}
+.links a.claude{color:#C15F3C;font-weight:600}
+.links a.claude::before{content:'✳ '}
 .dl .bd{padding:14px 18px 18px}
 .dl p.hint{color:var(--muted);font-size:.8rem}
 .dl td.why{color:var(--muted);font-size:.78rem;text-decoration:none}
@@ -207,7 +209,21 @@ function card(m){
   if(m.detail){const dd=el('div',{className:'detail',textContent:m.detail,title:m.detail,tabIndex:0});dd.onclick=()=>dd.classList.toggle('open');dd.onkeydown=e=>{if(e.key==='Enter')dd.classList.toggle('open');};body.append(dd);}
   const l=el('div',{className:'links'}); if(m.url) l.append(link(gmailUrl(m.url),'Ouvrir le mail'));
   if(m.dealUrl)l.append(link(m.dealUrl,`Affaire A${m.deal}`));
-  body.append(l); li.append(chk(m.key,'mail',label),body); return li;
+  const cl=link(claudeUrl(m),'Traiter avec Claude'); cl.className='claude';
+  cl.title='Ouvre une conversation Claude avec les infos de cette vignette';
+  l.append(cl); body.append(l); li.append(chk(m.key,'mail',label),body); return li;
+}
+// Raccourci « Traiter avec Claude » : nouvelle conversation pré-remplie avec le contenu de la vignette
+const KINDTXT={recv:'À traiter : la prochaine action est à moi',sent:'À relancer : j\u2019ai écrit, pas de réponse',wait:'En attente : j\u2019attends un retour'};
+function claudeUrl(m){
+  const t=['Affaire de mon tableau de bord commercial :',
+    `• ${m.who} · ${m.org}`, `• Sujet : ${m.subject}`];
+  if(m.detail)t.push(`• Détail : ${m.detail}`);
+  t.push(`• Statut : ${m.manual?'tâche manuelle':(KINDTXT[m.kind]||m.kind)}${m.manual?'':` (dernier échange ${ageTxt(m.days)})`}`);
+  if(m.deal)t.push(`• Affaire Pipedrive : A${m.deal}`);
+  if(m.url)t.push(`• Fil Gmail : ${gmailUrl(m.url)}`);
+  t.push('','Conversation pro. Retrouve le fil Gmail et l\u2019affaire Pipedrive, résume en quelques lignes où on en est, puis propose la prochaine action et commençons à la traiter ensemble. Aucun envoi sans mon accord.');
+  return 'https://claude.ai/new?q='+encodeURIComponent(t.join('\n'));
 }
 function fill(id,items){
   const open=items.filter(m=>!done.has(m.key)), closed=items.filter(m=>done.has(m.key));
