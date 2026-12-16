@@ -199,6 +199,9 @@ function chk(k,type,label){
 }
 
 function gmailUrl(u){const m=/#all\/([0-9a-f]{16})$/.exec(u||'');return m?`https://mail.google.com/mail/u/0/#all/thread-f:${BigInt('0x'+m[1])}`:u;}
+// Sur téléphone, Gmail mobile ignore « #search/… » : format « mu/mp/#tl/search/… » (validé par Benoît sur son Pixel)
+const MOBILE=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+function mailHref(u){const g=gmailUrl(u);return MOBILE?g.replace('/mail/u/0/#search/','/mail/mu/mp/#tl/search/'):g;}
 function card(m){
   const cls=m.days>=10?'late':m.days>=5?'mid':'';
   const label=`${m.who} · ${m.subject}`;
@@ -207,7 +210,7 @@ function card(m){
   body.append(el('div',{className:'top'},el('span',{textContent:`${m.who} · ${m.org}`}),el('span',{className:'age',textContent:m.manual?'📌 tâche':ageTxt(m.days)})));
   body.append(el('div',{className:'sub',textContent:m.subject}));
   if(m.detail){const dd=el('div',{className:'detail',textContent:m.detail,title:m.detail,tabIndex:0});dd.onclick=()=>dd.classList.toggle('open');dd.onkeydown=e=>{if(e.key==='Enter')dd.classList.toggle('open');};body.append(dd);}
-  const l=el('div',{className:'links'}); if(m.url) l.append(link(gmailUrl(m.url),'Ouvrir le mail'));
+  const l=el('div',{className:'links'}); if(m.url) l.append(link(mailHref(m.url),'Ouvrir le mail'));
   if(m.dealUrl)l.append(link(m.dealUrl,`Affaire A${m.deal}`));
   const cl=link(claudeUrl(m),'Traiter avec Claude'); cl.className='claude';
   cl.title='Ouvre une conversation Claude avec les infos de cette vignette';
